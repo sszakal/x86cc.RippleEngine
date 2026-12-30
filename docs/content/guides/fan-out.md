@@ -43,7 +43,7 @@ var wave = await efGenerator
     .DispatchAsync();
 ```
 
-The EF provider is pinned to EF Core **9.x** so Npgsql stays on the line Marten needs.
+The EF provider uses EF Core **11** and the Marten provider Marten **10**: both build on Npgsql 11.
 
 ## In-memory
 

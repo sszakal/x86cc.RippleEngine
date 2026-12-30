@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 USER $APP_UID
 WORKDIR /app
 
@@ -15,7 +15,7 @@ COPY x86cc.RippleEngine.Dashboard/spa/ ./
 # angular.json points outputPath at ../dist, so the build lands one level up (the Dashboard project's dist/).
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 # Central Package Management: Directory.Packages.props holds EVERY version, and the ProjectReferences must be

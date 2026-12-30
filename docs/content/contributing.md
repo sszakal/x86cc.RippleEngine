@@ -12,7 +12,7 @@ summarises both.
 
 ## Prerequisites
 
-- **.NET 10 SDK.** All projects target `net10.0`.
+- **.NET 11 SDK.** All projects target `net11.0`.
 - **Docker or Podman, running.** The tests use a real Postgres through Testcontainers.
 - **Node** (optional). It builds the Angular dashboard during `dotnet build`. Without Node the SPA build is
   skipped with a warning, or you can turn it off with `-p:BuildSpa=false`.

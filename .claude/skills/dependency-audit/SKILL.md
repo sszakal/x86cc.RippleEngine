@@ -22,8 +22,8 @@ For a transitive vulnerability, name the top-level package pulling it in before 
 
 Version constraints to respect (see `AGENTS.md`):
 - **CPM** — versions live only in `Directory.Packages.props`; a `Version=` on a `PackageReference` is `NU1008`.
-- **EF Core stays on 9.x** so Npgsql stays on the 9.0.x line Marten needs. Don't bump EF/Npgsql to 10 casually.
-- **Aspire pinned to `13.6.5`**; `Microsoft.Extensions.*` must stay `>= 10.0.14`.
+- **EF Core, Marten and Npgsql move together**: EF Core 11 and Marten 10 both build on Npgsql 11.
+- **Aspire pinned to `13.6.5`**.
 
 ## npm (Dashboard SPA + docs)
 

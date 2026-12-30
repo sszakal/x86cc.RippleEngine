@@ -14,7 +14,7 @@ rows into the client**, then executes them across a cluster of symmetric worker 
 (`FOR UPDATE SKIP LOCKED`, a precomputed `schedule_order` ordering key, a periodically-recomputed stats table,
 heartbeats). There is **no message broker**.
 
-Target framework is **net10.0**. 
+Target framework is **net11.0**. 
 
 ### Vocabulary (water theme)
 
@@ -62,7 +62,7 @@ edited project, or standalone runs silently execute the old engine.
 All versions live in `Directory.Packages.props` (CPM is on, so `PackageReference`s must NOT carry a
 `Version=` — that's an `NU1008`). Aspire is pinned to `13.6.5`; the AppHost needs an explicit
 `<PackageReference Include="Aspire.Hosting.AppHost" />` (its SDK adds an implicit one CPM rejects with
-`NU1009`), and `Microsoft.Extensions.*` are `>= 10.0.14` to satisfy Aspire.
+`NU1009`). The `Microsoft.Extensions.*` abstractions come from the shared framework, so don't reference them (`NU1510`).
 
 ## Solution layout
 
@@ -121,8 +121,8 @@ sibling packages over the same Core abstractions:
   `EfWaveBuilder : WaveBuilderBase` extracts the query's
   parameterised SQL via `IRelationalQueryingEnumerable.CreateDbCommand()` (EF `Query.Internal`, hence the
   `EF1001` suppression — the technique is isolated to one method) and wraps each projected row as a `data`
-  payload with `to_jsonb(...)`. Same `WaveInsertSql` stamping as Marten. Pinned to EF Core **9.x** so Npgsql
-  stays on the 9.0.x line Marten needs (EF 10 would pull Npgsql 10). Depends on Core + Storage + Npgsql EF.
+  payload with `to_jsonb(...)`. Same `WaveInsertSql` stamping as Marten. EF Core **11** and
+  Marten 10 both build on Npgsql 11, so upgrade the three together. Depends on Core + Storage + Npgsql EF.
 - **`x86cc.RippleEngine.Dashboard`** — the monitoring surface, ASP.NET Core (`FrameworkReference`):
   `DashboardApi.MapRippleDashboard()` (the `/api` endpoints — reads via Storage's `IDashboardQueries`, plus the
   operator writes: type config, pause/resume, reschedule, firing a trigger, validated with the store's own rules — `TypeScheduleGuard.Check` and `RippleTypeKey.IsWellFormed` — so a bad edit is a 400, never a 500 or a silent no-op; camelCase to match the SPA's models; `DashboardAccess` enforces the host's optional view/operate policies inside each endpoint (any non-GET needs operate), so a new endpoint belongs in the `/api` group; no SQL lives here; HTTP-tested in `DashboardApiTests` over a `TestServer`) and `RippleDashboardSpa.MapRippleDashboardSpa()` (the Angular bundle, served from a

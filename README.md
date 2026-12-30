@@ -84,7 +84,7 @@ conventions.
 
 ## Getting started
 
-**Prerequisites:** .NET 10 SDK and a running Docker/Podman (Postgres runs in a container; the tests and the
+**Prerequisites:** .NET 11 SDK and a running Docker/Podman (Postgres runs in a container; the tests and the
 sample require it). Node 20+ only if you want the dashboard SPA rebuilt.
 
 ### 1. Define the payloads and a handler

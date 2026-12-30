@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
 
@@ -11,11 +11,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <!-- System.Threading.Tasks.Dataflow ships in the net10 shared framework (no package needed). -->
-        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
-        <PackageReference Include="Microsoft.Extensions.Options" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <!-- System.Threading.Tasks.Dataflow ships in the net11 shared framework (no package needed). -->
     </ItemGroup>
 
     <ItemGroup>
