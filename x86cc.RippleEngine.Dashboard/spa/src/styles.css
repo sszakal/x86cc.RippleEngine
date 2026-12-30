@@ -4,6 +4,12 @@
 
 html, body { height: 100%; }
 
+/* The theme is the app's own toggle, not the OS setting: without this, a dark OS gives the light theme dark native
+   controls (inputs, checkboxes, scrollbars), because index.html allows both schemes. */
+:root {
+  color-scheme: light;
+}
+
 .dark {
   color-scheme: dark;
 }
