@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { WaveActivityDay } from '../../core/models';
 import { WaveHistogramService } from './wave-histogram.service';
-import { EMPTY, rampColor, tooltip } from './wave-palette';
+import { EMPTY, FUTURE, rampColor, tooltip } from './wave-palette';
 import { monthRange, segmentsOf, startOfDay, toKey } from './wave-time';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -66,7 +66,7 @@ export class MonthPageComponent implements OnInit, OnDestroy {
   protected readonly rampColor = rampColor;
   protected readonly tooltip = tooltip;
   protected readonly emptyColor = EMPTY;
-  protected readonly futureColor = '#f3f4f6';
+  protected readonly futureColor = FUTURE;
 
   readonly cells = computed<DayCell[]>(() => {
     const year = this.year();

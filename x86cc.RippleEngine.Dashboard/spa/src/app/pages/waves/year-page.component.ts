@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { WaveActivityDay } from '../../core/models';
 import { WaveHistogramService } from './wave-histogram.service';
-import { EMPTY, crit, good, legendRamp, rampColor, tileColor, tooltip, warn } from './wave-palette';
+import { EMPTY, FUTURE, crit, good, legendRamp, rampColor, tileColor, tooltip, warn } from './wave-palette';
 import { MONTHS, startOfDay, toKey, yearRange } from './wave-time';
 
 interface Cell {
@@ -27,27 +27,31 @@ interface MonthBlock {
   imports: [RouterLink],
   template: `
     <div>
-      <div class="flex flex-wrap items-start gap-x-6 gap-y-5">
+      <!-- 3 columns x 4 rows; fewer columns on narrow screens -->
+      <div class="grid grid-cols-1 items-start gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3" style="max-width: 1040px">
         @for (block of months(); track block.key; let mi = $index) {
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-2">
             <a [routerLink]="['/waves', year(), mi + 1]"
-               class="text-[11px] font-medium text-gray-500 hover:text-gray-800">{{ block.label }}</a>
-            <div class="grid grid-cols-7 gap-[3px]">
+               class="self-start text-sm font-medium text-gray-700 hover:text-gray-900">{{ block.label }}</a>
+            <div class="grid grid-cols-7 gap-1">
+              @for (w of weekdays; track $index) {
+                <div class="text-center text-[10px] font-medium text-gray-500">{{ w }}</div>
+              }
               @for (cell of block.cells; track $index) {
                 @if (!cell) {
                   <!-- weekday padding before day 1 — not a day -->
-                  <div class="h-[11px] w-[11px]"></div>
+                  <div></div>
                 } @else if (cell.future) {
                   <!-- a real day, but in the future: shown as a disabled tile (no waves can fall there yet) -->
-                  <div class="h-[11px] w-[11px] cursor-default rounded-[2px] ring-1 ring-inset ring-black/5"
-                       [style.background]="futureColor" [title]="futureTitle(cell.date)"></div>
+                  <div class="flex h-7 cursor-default items-center justify-center rounded text-[11px] ring-1 ring-inset ring-black/5"
+                       style="color: var(--tile-future-text)" [style.background]="futureColor" [title]="futureTitle(cell.date)">{{ cell.date.getDate() }}</div>
                 } @else if (cell.day && cell.day.count > 0) {
-                  <a class="h-[11px] w-[11px] cursor-pointer rounded-[2px] ring-1 ring-inset ring-black/5 transition-transform hover:scale-125"
+                  <a class="on-tint flex h-7 cursor-pointer items-center justify-center rounded text-[11px] ring-1 ring-inset ring-black/5 transition-transform hover:scale-110"
                      [style.background]="tileColor(cell.day)" [title]="tooltip(cell.date, cell.day)"
-                     [routerLink]="dayLink(cell.date)"></a>
+                     [routerLink]="dayLink(cell.date)"><span class="font-semibold text-gray-900">{{ cell.date.getDate() }}</span></a>
                 } @else {
-                  <div class="h-[11px] w-[11px] rounded-[2px] ring-1 ring-inset ring-black/5"
-                       [style.background]="emptyColor" [title]="tooltip(cell.date, cell.day)"></div>
+                  <div class="on-tint flex h-7 items-center justify-center rounded text-[11px] ring-1 ring-inset ring-black/5"
+                       [style.background]="emptyColor" [title]="tooltip(cell.date, cell.day)"><span class="text-gray-600">{{ cell.date.getDate() }}</span></div>
                 }
               }
             </div>
@@ -77,13 +81,15 @@ export class YearPageComponent implements OnInit, OnDestroy {
   readonly year = signal(0);
   private readonly byDate = signal<Map<string, WaveActivityDay>>(new Map());
 
+  protected readonly weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S']; // Sunday-first, like the cells
+
   // Legend swatches + palette for the template.
   protected readonly legendRamp = legendRamp;
   protected readonly good = good;
   protected readonly warn = warn;
   protected readonly crit = crit;
   protected readonly emptyColor = EMPTY;
-  protected readonly futureColor = '#f3f4f6'; // lighter than EMPTY — reads as a disabled/upcoming day
+  protected readonly futureColor = FUTURE;
   protected readonly tileColor = tileColor;
   protected readonly tooltip = tooltip;
 

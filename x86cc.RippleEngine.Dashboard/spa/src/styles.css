@@ -8,10 +8,50 @@ html, body { height: 100%; }
    controls (inputs, checkboxes, scrollbars), because index.html allows both schemes. */
 :root {
   color-scheme: light;
+
+  /* Wave tiles (years, calendars, hour grid, timeline) and the breadcrumb; read by wave-palette.ts. */
+  --tile-empty: #ebedf0;
+  --tile-future: #f3f4f6;
+  --tile-future-text: #9ca3af;
+  --tile-good-1: #c6ecc6;
+  --tile-good-2: #7ccf7c;
+  --tile-good-3: #2fb02f;
+  --tile-good-4: #0a8a0a;
+  --tile-warn-1: #fde7bb;
+  --tile-warn-2: #fbcf67;
+  --tile-warn-3: #f6b429;
+  --tile-warn-4: #dd9406;
+  --tile-crit-1: #f3c3c3;
+  --tile-crit-2: #e28a8a;
+  --tile-crit-3: #d55151;
+  --tile-crit-4: #c22a2a;
+  --crumb-a: #e5e7eb;
+  --crumb-b: #c3cad4;
+  --crumb-text: #334155;
 }
 
 .dark {
   color-scheme: dark;
+
+  /* A ramp runs from near the page colour (few waves) to brighter (many), dark enough for light text throughout. */
+  --tile-empty: #1f2937;
+  --tile-future: #172033;
+  --tile-future-text: #6b7280;
+  --tile-good-1: #16331f;
+  --tile-good-2: #1a4d2a;
+  --tile-good-3: #1e6832;
+  --tile-good-4: #21853a;
+  --tile-warn-1: #3b2b0d;
+  --tile-warn-2: #5c4110;
+  --tile-warn-3: #7c5510;
+  --tile-warn-4: #9c6a10;
+  --tile-crit-1: #431c20;
+  --tile-crit-2: #6b2328;
+  --tile-crit-3: #962c31;
+  --tile-crit-4: #c23a3c;
+  --crumb-a: #374151;
+  --crumb-b: #4b5563;
+  --crumb-text: #e5e7eb;
 }
 
 /* Keep existing Tailwind gray utilities readable in dark mode across every dashboard page. */
@@ -39,11 +79,23 @@ html, body { height: 100%; }
 .dark .text-gray-400 { color: #6b7280; }
 .dark .text-gray-300 { color: #6b7280; }
 
-/* Status-tinted tiles (wave timeline rows, calendar and hour-grid cells) keep their light inline fills in both
-   themes, so their text must stay dark too — the generic dark-mode text rules above would wash it out. */
-.dark .on-tint .text-gray-900 { color: #111827; }
-.dark .on-tint .text-gray-700,
-.dark .on-tint .text-gray-600 { color: #374151; }
+/* The strongest tile fills need more than the generic dark grey for their small count text. */
+.dark .on-tint .text-gray-700 { color: #f3f4f6; }
+
+/* Status badges: a dark tint with light text instead of the pale light-theme pills. */
+.dark .badge.bg-emerald-100 { background-color: #064e3b; color: #a7f3d0; }
+.dark .badge.bg-amber-100 { background-color: #78350f; color: #fde68a; }
+.dark .badge.bg-rose-100 { background-color: #881337; color: #fecdd3; }
+
+/* Chips and notices with a pale tint (Settings, Triggers, the session banner). */
+.dark .bg-amber-50 { background-color: #451a03; }
+.dark .bg-blue-50 { background-color: #172554; }
+.dark .bg-red-50 { background-color: #450a0a; }
+.dark .bg-amber-50.text-amber-700, .dark .bg-amber-50.text-amber-800, .dark .bg-amber-50.text-amber-900 { color: #fde68a; }
+.dark .bg-blue-50.text-blue-700, .dark .bg-blue-50.text-blue-800 { color: #bfdbfe; }
+.dark .bg-red-50.text-red-600, .dark .bg-red-50.text-red-700, .dark .bg-red-50.text-red-800 { color: #fecaca; }
+
+.dark .ring-white { --tw-ring-color: #111827; }
 
 .dark .border-gray-100,
 .dark .border-gray-200 { border-color: #374151; }

@@ -1,20 +1,26 @@
 // The status-color system + label helpers shared by the wave tiles, calendar, hour grid and timeline.
-// Sequential ramps per status (light→dark by count); status hue carries meaning, tooltip/legend are the
+// The colours themselves are CSS variables in styles.css, one set per theme.
+// Sequential ramps per status (stronger by count); status hue carries meaning, tooltip/legend are the
 // non-color encoding. Anchors are the dataviz status palette (good/warning/critical), validated CVD-safe.
 
 import { HistogramBucket, WaveActivityDay, WaveStatus } from '../../core/models';
 import { Gran } from './wave-time';
 
-export const EMPTY = '#ebedf0';
-export const GOOD = ['#c6ecc6', '#7ccf7c', '#2fb02f', '#0a8a0a']; // all completed
-export const WARN = ['#fde7bb', '#fbcf67', '#f6b429', '#dd9406']; // some active / pending
-export const CRIT = ['#f3c3c3', '#e28a8a', '#d55151', '#c22a2a']; // some faulted
+export const EMPTY = 'var(--tile-empty)';
+export const FUTURE = 'var(--tile-future)'; // fainter than EMPTY — reads as a disabled/upcoming day
+export const GOOD = ramp('good'); // all completed
+export const WARN = ramp('warn'); // some active / pending
+export const CRIT = ramp('crit'); // some faulted
 
 // Legend swatches (year calendar).
 export const legendRamp = [EMPTY, ...GOOD];
 export const good = GOOD[3];
 export const warn = WARN[3];
 export const crit = CRIT[3];
+
+function ramp(status: 'good' | 'warn' | 'crit'): string[] {
+  return [1, 2, 3, 4].map((level) => `var(--tile-${status}-${level})`);
+}
 
 /** Tile fill for a count, escalated to the warn/crit ramp when the range has active/faulted waves. */
 export function rampColor(count: number, faulted: number, running: number): string {

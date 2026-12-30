@@ -16,9 +16,9 @@ interface Crumb {
 // Powerline palette: parent segments alternate two close greys so the arrow between them reads; the current
 // level is brand-highlighted. Each segment is ONE solid colour — the arrow is its own pointed right edge.
 const BRAND = '#465fff';
-const SEG_FG = '#334155';
-const SHADE_A = '#e5e7eb';
-const SHADE_B = '#c3cad4';
+const SEG_FG = 'var(--crumb-text)';
+const SHADE_A = 'var(--crumb-a)';
+const SHADE_B = 'var(--crumb-b)';
 
 /**
  * The drill path as a powerline (powerlevel10k-style) prompt. Each segment is a single solid colour shaped with
