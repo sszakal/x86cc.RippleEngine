@@ -1,0 +1,245 @@
+import { DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { RippleApiService } from '../core/ripple-api.service';
+import { Trigger, TriggerField, TriggerFired, TriggerValue } from '../core/models';
+
+interface FormState {
+  values: Record<string, TriggerValue>;
+  /** Kept across a retry of the same submit (so it can't create a second wave), dropped on any edit or success. */
+  requestId: string | null;
+  running: boolean;
+  error: string | null;
+  fieldErrors: Record<string, string[]>;
+  fired: TriggerFired | null;
+}
+
+/**
+ * The registered triggers, each with a form drawn from its field descriptors — there is no per-trigger code here:
+ * adding a trigger (or a field) on the server is enough for it to show up.
+ */
+@Component({
+  selector: 'app-triggers',
+  standalone: true,
+  imports: [DecimalPipe, RouterLink],
+  template: `
+    <div class="mb-6">
+      <h1 class="text-2xl font-semibold text-gray-900">Triggers</h1>
+      <p class="mt-1 text-sm text-gray-500">Start a wave by hand. Running a trigger creates its ripples right away.</p>
+    </div>
+
+    @if (loadError()) {
+      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{{ loadError() }}</div>
+    }
+
+    <div class="max-w-3xl space-y-4">
+      @for (t of triggers(); track t.name) {
+        <div class="card">
+          <button type="button" class="flex w-full items-start justify-between gap-4 text-left"
+                  [attr.aria-expanded]="open() === t.name" (click)="toggle(t.name)">
+            <span>
+              <span class="block text-sm font-medium text-gray-700">{{ t.title }}</span>
+              @if (t.description) { <span class="mt-1 block text-xs text-gray-500">{{ t.description }}</span> }
+            </span>
+            <span class="shrink-0 font-mono text-[11px] text-gray-400">{{ t.name }}</span>
+          </button>
+
+          @if (open() === t.name && forms()[t.name]; as f) {
+            <form class="mt-4 space-y-4 border-t border-gray-100 pt-4" (submit)="run(t, $event)">
+              @for (field of t.fields; track field.name) {
+                @let id = t.name + '-' + field.name;
+                <div>
+                  @switch (field.kind) {
+                    @case ('boolean') {
+                      <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" [checked]="f.values[field.name]" (change)="editChecked(t.name, field.name, $event)" />
+                        {{ field.label }}
+                      </label>
+                    }
+                    @case ('multiSelect') {
+                      <fieldset>
+                        <legend class="text-xs font-medium text-gray-600">{{ field.label }}{{ field.required ? ' *' : '' }}</legend>
+                        <div class="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+                          @for (o of field.options; track o) {
+                            <label class="flex items-center gap-2 text-sm text-gray-700">
+                              <input type="checkbox" [checked]="includes(f.values[field.name], o)"
+                                     (change)="editChoice(t.name, field, o, $event)" />
+                              {{ o }}
+                            </label>
+                          } @empty {
+                            <span class="text-xs text-gray-400">Nothing to choose from.</span>
+                          }
+                        </div>
+                      </fieldset>
+                    }
+                    @default {
+                      <label [attr.for]="id" class="text-xs font-medium text-gray-600">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                      @if (field.kind === 'select') {
+                        <select [id]="id" [required]="field.required" (change)="edit(t.name, field.name, $event)"
+                                class="mt-1 block w-full max-w-sm rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900">
+                          <option value="" [selected]="!f.values[field.name]"></option>
+                          @for (o of field.options; track o) {
+                            <option [value]="o" [selected]="f.values[field.name] === o">{{ o }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <input [id]="id" [type]="field.kind === 'number' ? 'number' : 'text'" [required]="field.required"
+                               [attr.min]="field.min" [attr.max]="field.max"
+                               [attr.step]="field.kind === 'number' ? (field.integer ? 1 : 'any') : null"
+                               [value]="f.values[field.name]" (input)="edit(t.name, field.name, $event)"
+                               class="mt-1 block w-full max-w-sm rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900" />
+                      }
+                    }
+                  }
+                  @if (field.description) { <p class="mt-1 text-xs text-gray-400">{{ field.description }}</p> }
+                  @if (field.optionsError) { <p class="mt-1 text-xs text-red-600">Couldn't load the options: {{ field.optionsError }}</p> }
+                  @for (message of f.fieldErrors[field.name]; track message) {
+                    <p class="mt-1 text-xs text-red-600">{{ message }}</p>
+                  }
+                </div>
+              }
+
+              <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" [disabled]="f.running"
+                        class="rounded-md bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+                  {{ f.running ? 'Creating ripples…' : 'Run' }}
+                </button>
+                @if (f.fired; as wave) {
+                  <span class="text-sm text-gray-700" role="status">
+                    Created <strong>{{ wave.name }}</strong> with {{ wave.rippleCount | number }} ripples.
+                    <a [routerLink]="dayLink(wave)" class="font-medium text-brand-700 hover:underline">View today's waves</a>
+                  </span>
+                }
+                @if (f.error) { <span class="text-sm text-red-600" role="alert">{{ f.error }}</span> }
+              </div>
+            </form>
+          }
+        </div>
+      } @empty {
+        @if (loaded()) {
+          <div class="card text-sm text-gray-500">
+            No triggers registered. Implement <code class="text-xs">IRippleTrigger&lt;TRequest&gt;</code> and call
+            <code class="text-xs">AddTriggersFromAssembly(…)</code> on the host that serves this dashboard.
+          </div>
+        }
+      }
+    </div>
+  `
+})
+export class TriggersComponent implements OnInit {
+  private readonly api = inject(RippleApiService);
+
+  readonly triggers = signal<Trigger[]>([]);
+  readonly forms = signal<Record<string, FormState>>({});
+  readonly open = signal<string | null>(null);
+  readonly loaded = signal(false);
+  readonly loadError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.api.getTriggers().subscribe({
+      next: ({ triggers }) => {
+        this.forms.set(Object.fromEntries(triggers.map((t) => [t.name, this.blank(t)])));
+        this.triggers.set(triggers);
+        this.open.set(triggers.length === 1 ? triggers[0].name : null);
+        this.loaded.set(true);
+      },
+      error: () => this.loadError.set('Loading the triggers failed.')
+    });
+  }
+
+  toggle(name: string): void {
+    this.open.update((o) => (o === name ? null : name));
+  }
+
+  includes(value: TriggerValue, option: string): boolean {
+    return Array.isArray(value) && value.includes(option);
+  }
+
+  edit(trigger: string, field: string, ev: Event): void {
+    this.setValue(trigger, field, (ev.target as HTMLInputElement | HTMLSelectElement).value);
+  }
+
+  editChecked(trigger: string, field: string, ev: Event): void {
+    this.setValue(trigger, field, (ev.target as HTMLInputElement).checked);
+  }
+
+  editChoice(trigger: string, field: TriggerField, option: string, ev: Event): void {
+    const checked = (ev.target as HTMLInputElement).checked;
+    const current = this.forms()[trigger].values[field.name];
+    // Rebuilt from the option list so the submitted order is the displayed one, not the click order.
+    this.setValue(trigger, field.name,
+      field.options.filter((o) => (o === option ? checked : this.includes(current, o))));
+  }
+
+  run(trigger: Trigger, ev: Event): void {
+    ev.preventDefault();
+    const form = this.forms()[trigger.name];
+    if (form.running) {
+      return;
+    }
+    const requestId = form.requestId ?? this.newId();
+    this.patch(trigger.name, { requestId, running: true, error: null, fieldErrors: {}, fired: null });
+    this.api.fireTrigger(trigger.name, { requestId, input: this.toInput(trigger, form.values) }).subscribe({
+      next: (fired) => this.patch(trigger.name, { running: false, requestId: null, fired }),
+      error: (e: HttpErrorResponse) => this.patch(trigger.name, { running: false, ...this.describe(trigger, e) })
+    });
+  }
+
+  /** /waves/:year/:month/:day in the browser's timezone, like every other day link. */
+  dayLink(wave: TriggerFired): (string | number)[] {
+    const d = new Date(wave.createdAt);
+    return ['/waves', d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  }
+
+  private describe(trigger: Trigger, e: HttpErrorResponse): Pick<FormState, 'error' | 'fieldErrors'> {
+    if (e.status === 0) {
+      return {
+        error: 'No answer from the server. The wave may still have been created: check Waves before running it again.',
+        fieldErrors: {}
+      };
+    }
+    const fieldErrors: Record<string, string[]> = e.error?.errors ?? {};
+    const shown = trigger.fields.some((f) => fieldErrors[f.name]);
+    const general = fieldErrors['']?.join(' ');
+    return { error: general ?? (shown ? 'Check the fields above.' : (e.error?.error ?? 'The trigger failed.')), fieldErrors };
+  }
+
+  private blank(trigger: Trigger): FormState {
+    const values: Record<string, TriggerValue> = {};
+    for (const f of trigger.fields) {
+      // Numbers are held (and sent) as their text, so a 64-bit id isn't rounded by a JS double on the way out.
+      values[f.name] =
+        f.kind === 'multiSelect' ? ((f.default as string[] | null) ?? [])
+        : f.kind === 'boolean' ? f.default === true
+        : f.default == null ? '' : String(f.default);
+    }
+    return { values, requestId: null, running: false, error: null, fieldErrors: {}, fired: null };
+  }
+
+  private toInput(trigger: Trigger, values: Record<string, TriggerValue>): Record<string, TriggerValue | null> {
+    return Object.fromEntries(trigger.fields.map((f) => {
+      const value = values[f.name];
+      // Blank means "no value", except for a text field whose default is itself an empty string (not nullable).
+      const blankIsNull = f.kind !== 'text' || f.default == null;
+      return [f.name, value === '' && blankIsNull ? null : value];
+    }));
+  }
+
+  private setValue(trigger: string, field: string, value: TriggerValue): void {
+    const form = this.forms()[trigger];
+    const { [field]: _, ...fieldErrors } = form.fieldErrors;
+    this.patch(trigger, {
+      values: { ...form.values, [field]: value }, requestId: null, fieldErrors, error: null, fired: null
+    });
+  }
+
+  private patch(trigger: string, patch: Partial<FormState>): void {
+    this.forms.update((all) => ({ ...all, [trigger]: { ...all[trigger], ...patch } }));
+  }
+
+  // Not crypto.randomUUID(): that only exists in a secure context, and dashboards are often plain http on an intranet.
+  private newId(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+}

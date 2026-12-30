@@ -76,7 +76,8 @@ sibling packages over the same Core abstractions:
   plus the source-less generator interface **`ICollectionWaveGenerator`** (its impl lives in Storage). Every
   generator (collection / Marten / EF) exposes the same two verbs: **`Create`** = new wave, **`Continue(context)`**
   = expand the wave the current ripple belongs to (in-flight expansion), so the only thing that varies is the
-  *source*. Handler and wave-creation code depends only on this package, never the runtime or a specific
+  *source*. Also **`IRippleTrigger<TRequest>`**: an operator-fired wave creator whose request class *is* its dashboard form.
+  Handler and wave-creation code depends only on this package, never the runtime or a specific
   provider. (The concrete `RippleContext` lives in Engine; the builder/generator impls in Storage and the
   provider packages.) A wave's live numbers are **recomputed from the ripple rows** by a periodic stats
   refresh, not maintained on the hot paths; completion is "no pending, no running and no paused" (a wave's ripple count
@@ -104,10 +105,13 @@ sibling packages over the same Core abstractions:
   `ExecutionPipeline` (TPL `ActionBlock` + the shutdown drain; it delegates attempt ownership to `InFlightTracker`,
   the retry decision to `IRetryPolicy`/`ExponentialRetryPolicy`, and batched, retried splash writes to
   `SettlementWriter`), `RecoveryLoop`, `WaveStatsRefreshLoop`, `RippleHandlerRegistry`,
+  `RippleTriggerRegistry`/`RippleTrigger`/`RippleTriggerField` (trigger discovery, the field descriptors the SPA draws
+  forms from, and bind → validate → execute),
   `RippleContext` (the internal `IRippleContext` impl), `RippleEngineOptions`, `RippleMetrics` (+ `QueueMetricsLoop`,
   which samples the queue gauges), `ScheduleSeeder`,
   `RippleEngineExtensions` — whose `AddRippleEngine(IServiceCollection, …)` is **internal** (visible to Hosting);
-  the public surface here is `IRippleEngineBuilder.AddHandler<TWave,TRipple,THandler>()`. Depends on Core + Storage.
+  the public surface here is `IRippleEngineBuilder.AddHandler<TWave,TRipple,THandler>()`, `AddTrigger<T>()` and
+  `AddTriggersFromAssembly(…)`. Depends on Core + Storage.
 - **`x86cc.RippleEngine.MartenDb`** — the Marten-source fan-out provider: `IMartenWaveGenerator`
   (`Create(IQuerySession, …)` / `Continue(IQuerySession, IRippleContext)`) whose `WaveBuilder : WaveBuilderBase`
   only produces each spec's inner `data` SQL from a Marten LINQ query (`ToCommand()` → `jsonb_build_object`).
@@ -121,7 +125,7 @@ sibling packages over the same Core abstractions:
   stays on the 9.0.x line Marten needs (EF 10 would pull Npgsql 10). Depends on Core + Storage + Npgsql EF.
 - **`x86cc.RippleEngine.Dashboard`** — the monitoring surface, ASP.NET Core (`FrameworkReference`):
   `DashboardApi.MapRippleDashboard()` (the `/api` endpoints — reads via Storage's `IDashboardQueries`, plus the
-  operator writes: type config, pause/resume, reschedule, validated with the store's own rules — `TypeScheduleGuard.Check` and `RippleTypeKey.IsWellFormed` — so a bad edit is a 400, never a 500 or a silent no-op; camelCase to match the SPA's models; no SQL lives here; HTTP-tested in `DashboardApiTests` over a `TestServer`) and `RippleDashboardSpa.MapRippleDashboardSpa()` (the Angular bundle, served from a
+  operator writes: type config, pause/resume, reschedule, firing a trigger, validated with the store's own rules — `TypeScheduleGuard.Check` and `RippleTypeKey.IsWellFormed` — so a bad edit is a 400, never a 500 or a silent no-op; camelCase to match the SPA's models; no SQL lives here; HTTP-tested in `DashboardApiTests` over a `TestServer`) and `RippleDashboardSpa.MapRippleDashboardSpa()` (the Angular bundle, served from a
   `ManifestEmbeddedFileProvider` as a route **fallback** so it never shadows the host's endpoints). The SPA
   itself lives in `spa/` and its csproj builds it into `dist/` and embeds it — no `wwwroot` anywhere. Depends on
   Core + Storage + Engine (`/api/settings/types` reads `RippleHandlerRegistry`).

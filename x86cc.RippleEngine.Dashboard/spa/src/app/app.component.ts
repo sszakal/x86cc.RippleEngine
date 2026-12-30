@@ -72,6 +72,19 @@ const THEME_KEY = 'ripple.theme';
             </svg>
             @if (!collapsed()) { <span>Waves</span> }
           </a>
+          <a routerLink="/triggers" routerLinkActive="bg-brand-50 text-brand-700"
+             [title]="collapsed() ? 'Triggers' : ''"
+             class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+             [class.justify-center]="collapsed()">
+            <!-- Triggers: a drop about to land, with the ripple it will start. -->
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3q3.4 4 3.4 6.3a3.4 3.4 0 0 1-6.8 0Q8.6 7 12 3Z" fill="currentColor" stroke="none" />
+              <path d="M7.5 16.5q4.5 2.4 9 0" />
+              <path d="M4 19q8 4 16 0" opacity=".45" />
+            </svg>
+            @if (!collapsed()) { <span>Triggers</span> }
+          </a>
           <a routerLink="/settings" routerLinkActive="bg-brand-50 text-brand-700"
              [title]="collapsed() ? 'Settings' : ''"
              class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"

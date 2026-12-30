@@ -1,4 +1,6 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using x86cc.RippleEngine.Core;
 
 namespace x86cc.RippleEngine.Engine;
@@ -31,6 +33,16 @@ public interface IRippleEngineBuilder
         int? maxAttempts = null)
         where THandler : class, IRippleHandler<TWave, TRipple>
         where TRipple : IRippleTarget;
+
+    /// <summary>
+    /// Registers one <see cref="IRippleTrigger{TRequest}"/>, listed on the dashboard's Triggers page with a form
+    /// built from its request type. Register it on the process that serves the dashboard: that is where it runs.
+    /// </summary>
+    IRippleEngineBuilder AddTrigger<TTrigger>() where TTrigger : class;
+
+    /// <summary>Registers every <see cref="IRippleTrigger{TRequest}"/> in <paramref name="assembly"/>
+    /// (see <see cref="AddTrigger{TTrigger}"/>).</summary>
+    IRippleEngineBuilder AddTriggersFromAssembly(Assembly assembly);
 }
 
 public static class RippleEngineExtensions
@@ -97,6 +109,8 @@ public static class RippleEngineExtensions
         // types this process knows about, and an empty registry is simply an empty list.
         var registry = new RippleHandlerRegistry();
         services.AddSingleton(registry);
+        var triggers = new RippleTriggerRegistry();
+        services.AddSingleton(triggers);
 
         if (enableWorkers)
         {
@@ -124,10 +138,11 @@ public static class RippleEngineExtensions
             services.AddHostedService<QueueMetricsLoop>();
         }
 
-        return new RippleEngineBuilder(services, registry);
+        return new RippleEngineBuilder(services, registry, triggers);
     }
 
-    private sealed class RippleEngineBuilder(IServiceCollection services, RippleHandlerRegistry registry)
+    private sealed class RippleEngineBuilder(IServiceCollection services, RippleHandlerRegistry registry,
+        RippleTriggerRegistry triggers)
         : IRippleEngineBuilder
     {
         public IServiceCollection Services { get; } = services;
@@ -148,6 +163,25 @@ public static class RippleEngineExtensions
         {
             Services.AddScoped<THandler>();
             registry.Register<THandler, TWave, TRipple>(batchSize, gapSeconds, maxAttempts);
+            return this;
+        }
+
+        public IRippleEngineBuilder AddTrigger<TTrigger>() where TTrigger : class => AddTrigger(typeof(TTrigger));
+
+        public IRippleEngineBuilder AddTriggersFromAssembly(Assembly assembly)
+        {
+            foreach (var trigger in RippleTriggerRegistry.Discover(assembly))
+            {
+                AddTrigger(trigger);
+            }
+
+            return this;
+        }
+
+        private RippleEngineBuilder AddTrigger(Type triggerType)
+        {
+            triggers.Register(triggerType);
+            Services.TryAddScoped(triggerType);
             return this;
         }
     }

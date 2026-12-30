@@ -1,6 +1,9 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using x86cc.RippleEngine.Engine;
 using x86cc.RippleEngine.Storage;
@@ -12,7 +15,7 @@ namespace x86cc.RippleEngine.Dashboard;
 /// symmetric, always-on cluster, and this surface is mostly read-only projections over the same <c>ripple</c>
 /// schema they already poll — plus the operator writes (validated with the store's own rules, see
 /// <see cref="TypeScheduleGuard"/> and <see cref="RippleTypeKey.IsWellFormed"/>): per-type config (<c>PUT</c>/<c>DELETE
-/// /settings/types/{typeKey}</c>), pause/resume, and a live wave's reschedule. These write endpoints are
+/// /settings/types/{typeKey}</c>), pause/resume, a live wave's reschedule, and firing a registered trigger. These write endpoints are
 /// unauthenticated, so map them behind auth anywhere the dashboard is reachable by more than operators. camelCase
 /// aliases so the JSON matches the Angular SPA models. The
 /// SPA's own static files are served by <see cref="RippleDashboardSpa"/> from the same origin, so no proxy is
@@ -125,6 +128,84 @@ public static class DashboardApi
                 gapSeconds = body.GapSeconds,
                 share = body.BatchSize / body.GapSeconds
             });
+        });
+
+        // ---- triggers: the operator-fired wave creators registered in THIS process ------------------
+        // The SPA has no per-trigger code: it draws whatever fields come back here.
+        api.MapGet("/triggers", async (RippleTriggerRegistry registry, IServiceProvider services,
+            ILoggerFactory loggers, CancellationToken ct) =>
+        {
+            var triggers = new List<object>();
+            foreach (var trigger in registry.Triggers)
+            {
+                var fields = new List<object>();
+                foreach (var field in trigger.Fields)
+                {
+                    // An options provider is user code that may query a database. One failing must not take the
+                    // other triggers off the page with it.
+                    IReadOnlyList<string> options = [];
+                    string? optionsError = null;
+                    try
+                    {
+                        options = await field.GetOptionsAsync(services, ct);
+                    }
+                    catch (Exception ex) when (!ct.IsCancellationRequested)
+                    {
+                        Logger(loggers).LogError(ex, "Loading the options of {Trigger}.{Field} failed", trigger.Name, field.Name);
+                        optionsError = ex.Message;
+                    }
+
+                    fields.Add(new
+                    {
+                        name = field.Name,
+                        label = field.Label,
+                        description = field.Description,
+                        kind = JsonNamingPolicy.CamelCase.ConvertName(field.Kind.ToString()),
+                        integer = field.Integer,
+                        required = field.Required,
+                        min = field.Min,
+                        max = field.Max,
+                        @default = field.Default,
+                        options,
+                        optionsError
+                    });
+                }
+
+                triggers.Add(new { name = trigger.Name, title = trigger.Title, description = trigger.Description, fields });
+            }
+
+            return Results.Ok(new { triggers });
+        });
+
+        // Fire one. A rejected input is a 400 with messages per field; anything the trigger itself throws is a 500
+        // carrying its message, since the operator is the one who has to act on it. The token is the host's, not the
+        // request's: a large fan-out must not be rolled back because someone closed the tab.
+        api.MapPost("/triggers/{name}/fire", async (string name, TriggerFire body, RippleTriggerRegistry registry,
+            IServiceProvider services, IHostApplicationLifetime lifetime, ILoggerFactory loggers) =>
+        {
+            if (registry.Find(name) is not { } trigger)
+                return Results.NotFound();
+
+            var requestId = string.IsNullOrWhiteSpace(body.RequestId) ? Guid.NewGuid().ToString() : body.RequestId;
+            try
+            {
+                var wave = await trigger.FireAsync(services, body.Input, requestId, lifetime.ApplicationStopping);
+                Logger(loggers).LogInformation("Trigger {Trigger} fired: wave {WaveId} with {RippleCount} ripples",
+                    trigger.Name, wave.Id, wave.RippleCount);
+                return Results.Ok(new
+                {
+                    waveId = wave.Id, name = wave.Name, rippleCount = wave.RippleCount, createdAt = wave.CreatedAt
+                });
+            }
+            catch (TriggerInputException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message, errors = ex.Errors });
+            }
+            catch (Exception ex)
+            {
+                Logger(loggers).LogError(ex, "Trigger {Trigger} failed", trigger.Name);
+                return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status500InternalServerError);
+            }
         });
 
         // ---- settings: the scheduler's per-type config (the one editable, DB-stored config) -------
@@ -280,6 +361,12 @@ public static class DashboardApi
                 error = $"'{typeKey}' is not a type key — expected \"{{waveType}}{RippleTypeKey.Separator}{{rippleType}}\" "
                         + $"or \"{RippleTypeKey.Default}\""
             });
+
+    private static ILogger Logger(ILoggerFactory loggers) => loggers.CreateLogger(typeof(DashboardApi).FullName!);
+
+    // The POST body for firing a trigger. requestId identifies the submit — a retry that repeats it gets the same
+    // wave back; omitted ⇒ every call is a new one.
+    public sealed record TriggerFire(string? RequestId, JsonElement? Input);
 
     // The PUT body for a settings edit; max_attempts null ⇒ inherit the default row's ceiling.
     public sealed record TypeScheduleUpdate(int BatchSize, double GapSeconds, int? MaxAttempts);

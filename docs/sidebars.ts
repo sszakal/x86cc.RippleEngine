@@ -18,6 +18,7 @@ const sidebars: SidebarsConfig = {
         'guides/expansion',
         'guides/configuration',
         'guides/programmatic-control',
+        'guides/triggers',
       ],
     },
     {

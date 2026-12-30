@@ -195,3 +195,48 @@ export interface QueueSnapshot {
   /** Seconds until everything claimable is drained at `drainRate`; null while nothing is measurably progressing. */
   estimatedDrainSeconds: number | null;
 }
+
+/** A form value: text/number/select as text, a checkbox, or a multi-select's choices. */
+export type TriggerValue = string | boolean | string[];
+
+/** One input of a trigger's form, derived server-side from a property of its request type. */
+export interface TriggerField {
+  name: string;
+  label: string;
+  description: string | null;
+  kind: 'text' | 'number' | 'boolean' | 'select' | 'multiSelect';
+  /** A number field that takes whole numbers only. */
+  integer: boolean;
+  required: boolean;
+  min: number | null;
+  max: number | null;
+  default: string | number | boolean | string[] | null;
+  /** What a select / multi-select offers; empty for the other kinds. */
+  options: string[];
+  optionsError: string | null;
+}
+
+export interface Trigger {
+  name: string;
+  title: string;
+  description: string | null;
+  fields: TriggerField[];
+}
+
+export interface TriggersResponse {
+  triggers: Trigger[];
+}
+
+/** Repeating a `requestId` is a retry of the same submit, not a new one. */
+export interface TriggerFire {
+  requestId: string;
+  input: Record<string, TriggerValue | null>;
+}
+
+/** The wave a trigger created. */
+export interface TriggerFired {
+  waveId: string;
+  name: string;
+  rippleCount: number;
+  createdAt: string;
+}

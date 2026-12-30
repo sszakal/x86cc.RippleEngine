@@ -235,6 +235,9 @@ wave cannot complete until they settle.
   otherwise; disable with `-p:BuildSpa=false`). The SPA is mapped as a route *fallback*, so it never shadows the
   host's own endpoints; to place the API yourself (a different prefix, behind auth) leave the flag off and call
   `MapRippleDashboard()`.
+- **Triggers** — implement `IRippleTrigger<TRequest>` and call `AddTriggersFromAssembly(…)`: the dashboard lists
+  each one with a form drawn from its request class (text, numbers, checkboxes, dropdowns), and running it creates
+  the wave.
 - **Pause / resume** — `PauseTypeAsync(typeKey)` flips a desired state and takes effect immediately (the claim
   skips the type at once); the millions of ripples move `Pending ⇄ Paused` in bounded background chunks.
   Resume can *rebase* the resumed work to the current frontier or keep its original position.
@@ -281,6 +284,8 @@ Open the **Aspire dashboard**, then the **WebAPI's Swagger UI** (`:5100`), and d
    registered at 3× the batch size, so you can watch the two interleave at a ~3:1 share.
 4. `GET /waves/{id}` — watch it drain to `Completed`; `GET /engine/instances` — the true live cluster
    concurrency. Or open a **worker's** URL (`:5200`) for the dashboard.
+5. On a worker's dashboard, open **Triggers**: *Generate companies* is the seed wave as a form, and *Migrate
+   documents* re-saves every document of the types you pick.
 
 The `Sample.E2ETests` project drives all of this through the Aspire host to **measure throughput, concurrency
 smoothness, and fair-share between job types** — run them manually with `dotnet test --filter …`.

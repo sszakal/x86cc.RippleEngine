@@ -11,6 +11,8 @@
     <ItemGroup>
         <!-- One reference: Hosting brings the engine, the storage and the dashboard (SPA included) with it. -->
         <ProjectReference Include="..\x86cc.RippleEngine.Hosting\x86cc.RippleEngine.Hosting.csproj" />
+        <!-- The dashboard's triggers run here, and one fans out of Marten documents. -->
+        <ProjectReference Include="..\x86cc.RippleEngine.MartenDb\x86cc.RippleEngine.MartenDb.csproj" />
         <ProjectReference Include="..\x86cc.Ripple.Sample.Domain\x86cc.Ripple.Sample.Domain.csproj" />
     </ItemGroup>
 

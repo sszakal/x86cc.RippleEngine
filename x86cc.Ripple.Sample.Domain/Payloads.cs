@@ -60,3 +60,19 @@ public sealed class RecalcEmployeeTax : IRippleTarget
     [JsonIgnore]
     public IReadOnlyList<string> TargetIds => [CompanyId.ToString()];
 }
+
+/// <summary>Shared payload of a document-migration wave: which document types it covers.</summary>
+public sealed class DocumentMigration
+{
+    public List<string> DocumentTypes { get; set; } = [];
+}
+
+/// <summary>One migration ripple: re-save a batch of documents of one type.</summary>
+public sealed class MigrateDocumentBatch : IRippleTarget
+{
+    public string DocumentType { get; set; } = "";
+    public Guid[] Ids { get; set; } = [];
+
+    [JsonIgnore]
+    public IReadOnlyList<string> TargetIds => Ids.Select(id => id.ToString()).ToArray();
+}

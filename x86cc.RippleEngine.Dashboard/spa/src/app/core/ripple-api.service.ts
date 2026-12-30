@@ -8,6 +8,9 @@ import {
   QueueSnapshot,
   EngineInfo,
   HistogramResponse,
+  TriggerFire,
+  TriggerFired,
+  TriggersResponse,
   TypeMetric,
   TypeScheduleUpdate,
   TypeSettingsResponse,
@@ -59,6 +62,16 @@ export class RippleApiService {
 
   getQueue(): Observable<QueueSnapshot> {
     return this.http.get<QueueSnapshot>(`${this.base}/queue`);
+  }
+
+  /** The triggers registered on the serving host, with the fields their forms are drawn from. */
+  getTriggers(): Observable<TriggersResponse> {
+    return this.http.get<TriggersResponse>(`${this.base}/triggers`);
+  }
+
+  /** Fire a trigger. 400 ⇒ rejected input, with messages per field in `errors`. */
+  fireTrigger(name: string, body: TriggerFire): Observable<TriggerFired> {
+    return this.http.post<TriggerFired>(`${this.base}/triggers/${encodeURIComponent(name)}/fire`, body);
   }
 
   /** The scheduler's per-type config (the DEFAULT row + each registered type), for the Settings page. */

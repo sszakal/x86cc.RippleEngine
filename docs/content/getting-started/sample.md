@@ -38,6 +38,8 @@ Open the **Aspire dashboard**, then the **WebAPI's Swagger UI** (`:5100`), and d
    registered at 3× the batch size, so you can watch the two interleave at a ~3:1 share.
 4. `GET /waves/{id}` — watch it drain to `Completed`; `GET /engine/instances` — the true live cluster
    concurrency. Or open a **worker's** URL (`:5200`) for the [dashboard](/operations/dashboard).
+5. On a worker's dashboard, open [**Triggers**](/guides/triggers): *Generate companies* is the seed wave as a form, and *Migrate
+   documents* re-saves every document of the types you pick.
 
 The `Sample.E2ETests` project drives all of this through the Aspire host to **measure throughput, concurrency
 smoothness, and fair-share between job types** — run them manually with `dotnet test --filter …`.

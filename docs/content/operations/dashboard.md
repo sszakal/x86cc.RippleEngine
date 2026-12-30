@@ -12,6 +12,7 @@ sidebar_position: 1
 - each live wave's progress with its drain rate and estimated finish time;
 - live cluster membership;
 - a wave's aggregated report as CSV;
+- a page that runs your registered [triggers](/guides/triggers), with a form drawn from each one's request type;
 - a settings page that edits each type's `batch_size` / `gap_seconds` / `max_attempts` (including the
   reserved `__default__` row) and pauses/resumes types.
 
@@ -22,8 +23,9 @@ own endpoints.
 
 :::danger No authentication by default
 `EnableDashboard = true` maps the API and SPA **anonymously**. The API includes **writes**: pausing and
-resuming types, rescheduling live waves, and editing or deleting type schedules (retry ceilings included).
-Anyone who can reach the host can throttle or stall your jobs. Only enable the flag where the host isn't
+resuming types, rescheduling live waves, editing or deleting type schedules (retry ceilings included), and
+firing any registered [trigger](/guides/triggers). Anyone who can reach the host can throttle or stall your
+jobs, or start new ones. Only enable the flag where the host isn't
 reachable by untrusted clients, or map the endpoints yourself behind authorization (below).
 :::
 
@@ -68,6 +70,8 @@ Constraints:
 | `GET` | `/api/metrics/types` | per-type throughput |
 | `GET` | `/api/cluster` | live instances |
 | `GET` | `/api/queue` | cluster-wide queue depth, drain rate and estimated drain time (`depth`, `drainRate`, `estimatedDrainSeconds`) |
+| `GET` | `/api/triggers` | the triggers registered on this host, with their fields |
+| `POST` | `/api/triggers/{name}/fire` | fire a trigger: `{ "requestId": "…", "input": { … } }`; repeat the `requestId` to retry the same submit |
 | `GET` | `/api/settings/types` | type configuration (+ registered handlers) |
 | `PUT` / `DELETE` | `/api/settings/types/{typeKey}` | edit / remove a type's schedule |
 | `POST` | `/api/settings/types/{typeKey}/pause` | pause a type |

@@ -20,6 +20,10 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'triggers',
+    loadComponent: () => import('./pages/triggers.component').then((m) => m.TriggersComponent)
+  },
+  {
     path: 'settings',
     loadComponent: () => import('./pages/settings.component').then((m) => m.SettingsComponent)
   },

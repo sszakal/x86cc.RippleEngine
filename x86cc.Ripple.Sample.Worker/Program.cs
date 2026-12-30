@@ -1,6 +1,7 @@
 using x86cc.Ripple.Sample.Domain;
 using x86cc.Ripple.Sample.Worker;
 using x86cc.RippleEngine.Hosting;
+using x86cc.RippleEngine.MartenDb;
 
 // A web host (not a bare worker service): besides running the engine, every instance also serves the
 // monitoring dashboard — the read API (/api) and the Angular SPA — since the symmetric, always-on pollers are
@@ -26,6 +27,8 @@ builder.AddRippleEngine(o =>
         o.PrefetchFactor = EnvInt("RIPPLE_PREFETCH", 4);
         o.ClaimBatchSize = EnvInt("RIPPLE_CLAIM_BATCH", 256);
         o.EnableDashboard = true;
+        // For the triggers below: they run in the process that serves the dashboard.
+        o.UseMartenFanOut();
         // Exports ripple.claimed/succeeded/failed/duration; the OTLP endpoint Aspire injects picks them up.
         o.EnableMetrics = true;
         // One span per ripple execution, linked to the request that created its wave (see the WebAPI).
@@ -35,7 +38,10 @@ builder.AddRippleEngine(o =>
     })
     .AddHandler<SeedRun, SeedBatch, SeedCompaniesHandler>(batchSize: 15, gapSeconds: 10)
     .AddHandler<CorporateTaxChange, RecalcCorporateTax, CorporateTaxHandler>(batchSize: 5, gapSeconds: 1)
-    .AddHandler<EmployeeTaxChange, RecalcEmployeeTax, EmployeeTaxHandler>(batchSize: 15, gapSeconds: 1);
+    .AddHandler<EmployeeTaxChange, RecalcEmployeeTax, EmployeeTaxHandler>(batchSize: 15, gapSeconds: 1)
+    .AddHandler<DocumentMigration, MigrateDocumentBatch, MigrateDocumentsHandler>(batchSize: 5, gapSeconds: 1)
+    // Everything implementing IRippleTrigger<TRequest> in this project shows up on the dashboard's Triggers page.
+    .AddTriggersFromAssembly(typeof(Program).Assembly);
 
 // Marten (the sample's Company documents) — the same database, the app's own store.
 builder.Services.AddSampleMarten(builder.Configuration.GetConnectionString("ripple")
