@@ -25,6 +25,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Hosting passes the access policies in (DashboardAccess); self-mapping hosts use RequireAuthorization. -->
+        <InternalsVisibleTo Include="x86cc.RippleEngine.Hosting" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\x86cc.RippleEngine.Engine\x86cc.RippleEngine.Engine.csproj" />
         <ProjectReference Include="..\x86cc.RippleEngine.Storage\x86cc.RippleEngine.Storage.csproj" />
     </ItemGroup>

@@ -58,8 +58,8 @@ deploy it anyway, work through this list first.
 
 ## The dashboard
 
-- `EnableDashboard = true` exposes **unauthenticated write endpoints**. Map it behind authorization or keep
-  it off untrusted networks. See [Dashboard → Mapping it yourself](/operations/dashboard#mapping-it-yourself).
+- `EnableDashboard = true` exposes **unauthenticated write endpoints** until you set `DashboardViewPolicy` and
+  `DashboardOperatePolicy`. See [Securing the dashboard](/operations/dashboard-security).
 - Enable it on one host, or a few. Every instance doesn't need it.
 
 ## Shutdown and deployment

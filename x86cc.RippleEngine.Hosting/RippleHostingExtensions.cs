@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using x86cc.RippleEngine.Dashboard;
 using x86cc.RippleEngine.Engine;
 using x86cc.RippleEngine.Storage;
 
@@ -37,6 +38,8 @@ public static class RippleHostingExtensions
 
         var options = new RippleSetupOptions();
         configure?.Invoke(options);
+
+        CheckDashboardPolicies(options);
 
         var connectionString = options.ConnectionString
             ?? builder.Configuration.GetConnectionString(DefaultConnectionName)
@@ -75,7 +78,10 @@ public static class RippleHostingExtensions
         if (options.AutoMigrate || options.EnableDashboard)
         {
             services.AddSingleton<IStartupFilter>(
-                new RippleStartupFilter(options.AutoMigrate, options.EnableDashboard));
+                new RippleStartupFilter(options.AutoMigrate, options.EnableDashboard,
+                    options.DashboardViewPolicy is null && options.DashboardOperatePolicy is null
+                        ? null
+                        : new DashboardAccess(options.DashboardViewPolicy, options.DashboardOperatePolicy)));
         }
 
         if (options.EnableMetrics || options.EnableTracing)
@@ -89,6 +95,35 @@ public static class RippleHostingExtensions
     /// <summary>The configuration key <c>AddRippleEngine</c> reads the connection string from when none is set
     /// explicitly — the name Aspire and the sample use for the Ripple database.</summary>
     public const string DefaultConnectionName = "ripple";
+
+    /// <summary>Rejects the two ways of asking for a protected dashboard and silently not getting one.</summary>
+    private static void CheckDashboardPolicies(RippleSetupOptions options)
+    {
+        foreach (var (name, policy) in new[]
+                 {
+                     (nameof(RippleSetupOptions.DashboardViewPolicy), options.DashboardViewPolicy),
+                     (nameof(RippleSetupOptions.DashboardOperatePolicy), options.DashboardOperatePolicy)
+                 })
+        {
+            if (policy is null)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(policy))
+            {
+                throw new InvalidOperationException(
+                    $"{name} is blank. Name an authorization policy, or leave it null for no restriction.");
+            }
+
+            if (!options.EnableDashboard)
+            {
+                throw new InvalidOperationException(
+                    $"{name} only applies to the dashboard served by {nameof(RippleSetupOptions.EnableDashboard)}, which is "
+                    + "off. If you map the dashboard yourself, use RequireAuthorization on the group you map it to.");
+            }
+        }
+    }
 
     /// <summary>
     /// Keeps <c>HostOptions.ShutdownTimeout</c> above the engine's drain. The framework default is 5s while the

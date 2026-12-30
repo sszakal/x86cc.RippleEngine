@@ -1,16 +1,22 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { RippleApiService } from '../core/ripple-api.service';
 import { Trigger, TriggerField, TriggerFired, TriggerValue } from '../core/models';
+import { SessionStore } from '../core/session.store';
 import { TriggersStore } from '../core/triggers.store';
+
+/** How long Run stays locked after a success: a trigger returns so fast that a second click is easily a mistake. */
+const COOLDOWN_SECONDS = 3;
 
 interface FormState {
   values: Record<string, TriggerValue>;
   /** Kept across a retry of the same submit (so it can't create a second wave), dropped on any edit or success. */
   requestId: string | null;
   running: boolean;
+  /** Seconds until Run unlocks after a success; 0 = unlocked. */
+  cooldown: number;
   error: string | null;
   fieldErrors: Record<string, string[]>;
   fired: TriggerFired | null;
@@ -24,6 +30,14 @@ interface FormState {
   selector: 'app-triggers',
   standalone: true,
   imports: [DecimalPipe, RouterLink],
+  styles: [
+    `
+      /* Drains across the button while it is locked after a run. */
+      .cooldown { animation: cooldown linear forwards; transform-origin: left; }
+      @keyframes cooldown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+      @media (prefers-reduced-motion: reduce) { .cooldown { display: none; } }
+    `
+  ],
   template: `
     <div class="mb-6">
       <h1 class="text-2xl font-semibold text-gray-900">
@@ -49,6 +63,7 @@ interface FormState {
           </button>
 
           @if (open() === t.name && forms()[t.name]; as f) {
+            <!-- For a viewer every field is locked: readonly where HTML has it (text, number), else disabled. -->
             <form class="mt-4 space-y-4 border-t border-gray-100 pt-4" (submit)="run(t, $event)">
               @for (field of t.fields; track field.name) {
                 @let id = t.name + '-' + field.name;
@@ -56,7 +71,7 @@ interface FormState {
                   @switch (field.kind) {
                     @case ('boolean') {
                       <label class="flex items-center gap-2 text-sm text-gray-700">
-                        <input type="checkbox" [checked]="f.values[field.name]" (change)="editChecked(t.name, field.name, $event)" />
+                        <input type="checkbox" [disabled]="session.viewOnly()" [checked]="f.values[field.name]" (change)="editChecked(t.name, field.name, $event)" />
                         {{ field.label }}
                       </label>
                     }
@@ -66,7 +81,7 @@ interface FormState {
                         <div class="mt-1 flex flex-wrap gap-x-5 gap-y-2">
                           @for (o of field.options; track o) {
                             <label class="flex items-center gap-2 text-sm text-gray-700">
-                              <input type="checkbox" [checked]="includes(f.values[field.name], o)"
+                              <input type="checkbox" [disabled]="session.viewOnly()" [checked]="includes(f.values[field.name], o)"
                                      (change)="editChoice(t.name, field, o, $event)" />
                               {{ o }}
                             </label>
@@ -79,19 +94,21 @@ interface FormState {
                     @default {
                       <label [attr.for]="id" class="text-xs font-medium text-gray-600">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
                       @if (field.kind === 'select') {
-                        <select [id]="id" [required]="field.required" (change)="edit(t.name, field.name, $event)"
-                                class="mt-1 block w-full max-w-sm rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900">
+                        <select [id]="id" [disabled]="session.viewOnly()" [required]="field.required" (change)="edit(t.name, field.name, $event)"
+                                [class]="session.viewOnly() ? 'bg-gray-100 text-gray-500' : 'bg-white text-gray-900'"
+                                class="mt-1 block w-full max-w-sm rounded border border-gray-300 px-2 py-1.5 text-sm">
                           <option value="" [selected]="!f.values[field.name]"></option>
                           @for (o of field.options; track o) {
                             <option [value]="o" [selected]="f.values[field.name] === o">{{ o }}</option>
                           }
                         </select>
                       } @else {
-                        <input [id]="id" [type]="field.kind === 'number' ? 'number' : 'text'" [required]="field.required"
+                        <input [id]="id" [readOnly]="session.viewOnly()" [type]="field.kind === 'number' ? 'number' : 'text'" [required]="field.required"
                                [attr.min]="field.min" [attr.max]="field.max"
                                [attr.step]="field.kind === 'number' ? (field.integer ? 1 : 'any') : null"
                                [value]="f.values[field.name]" (input)="edit(t.name, field.name, $event)"
-                               class="mt-1 block w-full max-w-sm rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900" />
+                               [class]="session.viewOnly() ? 'bg-gray-100 text-gray-500' : 'bg-white text-gray-900'"
+                                class="mt-1 block w-full max-w-sm rounded border border-gray-300 px-2 py-1.5 text-sm" />
                       }
                     }
                   }
@@ -104,10 +121,17 @@ interface FormState {
               }
 
               <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" [disabled]="f.running"
-                        class="rounded-md bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
-                  {{ f.running ? 'Creating ripples…' : 'Run' }}
+                <button type="submit" [disabled]="f.running || f.cooldown > 0 || !session.canOperate()"
+                        [class.disabled:opacity-50]="!f.cooldown"
+                        class="relative overflow-hidden rounded-md bg-brand-600 px-4 py-1.5 text-sm font-medium tabular-nums text-white enabled:hover:bg-brand-700">
+                  @if (f.cooldown) {
+                    <span class="cooldown absolute inset-0 bg-black/30" [style.animation-duration.s]="cooldownSeconds" aria-hidden="true"></span>
+                  }
+                  <span class="relative">{{ f.running ? 'Creating ripples…' : f.cooldown ? 'Run again in ' + f.cooldown + '…' : 'Run' }}</span>
                 </button>
+                @if (session.viewOnly()) {
+                  <span class="text-sm text-gray-500">You have view-only access, so you can't run triggers.</span>
+                }
                 @if (f.fired; as wave) {
                   <span class="text-sm text-gray-700" role="status">
                     Created <strong>{{ wave.name }}</strong> with {{ wave.rippleCount | number }} ripples.
@@ -133,7 +157,10 @@ interface FormState {
 export class TriggersComponent implements OnInit {
   private readonly api = inject(RippleApiService);
   private readonly router = inject(Router);
+  private readonly timers = new Map<string, ReturnType<typeof setInterval>>();
+  protected readonly cooldownSeconds = COOLDOWN_SECONDS;
   readonly store = inject(TriggersStore);
+  readonly session = inject(SessionStore);
 
   /** From the route; absent on a plain /triggers. */
   readonly group = input<string>();
@@ -142,6 +169,8 @@ export class TriggersComponent implements OnInit {
   readonly open = signal<string | null>(null);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.timers.forEach((t) => clearInterval(t)));
+
     // Forms outlive a group switch: only a (re)load resets them.
     effect(() => this.forms.set(Object.fromEntries(this.store.triggers().map((t) => [t.name, this.blank(t)]))));
 
@@ -190,15 +219,33 @@ export class TriggersComponent implements OnInit {
   run(trigger: Trigger, ev: Event): void {
     ev.preventDefault();
     const form = this.forms()[trigger.name];
-    if (form.running) {
+    if (form.running || form.cooldown > 0 || !this.session.canOperate()) {
       return;
     }
     const requestId = form.requestId ?? this.newId();
     this.patch(trigger.name, { requestId, running: true, error: null, fieldErrors: {}, fired: null });
     this.api.fireTrigger(trigger.name, { requestId, input: this.toInput(trigger, form.values) }).subscribe({
-      next: (fired) => this.patch(trigger.name, { running: false, requestId: null, fired }),
+      next: (fired) => {
+        this.patch(trigger.name, { running: false, requestId: null, fired });
+        this.coolDown(trigger.name);
+      },
       error: (e: HttpErrorResponse) => this.patch(trigger.name, { running: false, ...this.describe(trigger, e) })
     });
+  }
+
+  /** Only after a success: a failed run can be corrected and retried at once. */
+  private coolDown(trigger: string): void {
+    clearInterval(this.timers.get(trigger));
+    this.patch(trigger, { cooldown: COOLDOWN_SECONDS });
+    this.timers.set(trigger, setInterval(() => {
+      const left = (this.forms()[trigger]?.cooldown ?? 0) - 1;
+      if (left <= 0) {
+        clearInterval(this.timers.get(trigger));
+      }
+      if (left >= 0) {
+        this.patch(trigger, { cooldown: left });
+      }
+    }, 1000));
   }
 
   /** /waves/:year/:month/:day in the browser's timezone, like every other day link. */
@@ -229,7 +276,7 @@ export class TriggersComponent implements OnInit {
         : f.kind === 'boolean' ? f.default === true
         : f.default == null ? '' : String(f.default);
     }
-    return { values, requestId: null, running: false, error: null, fieldErrors: {}, fired: null };
+    return { values, requestId: null, running: false, cooldown: 0, error: null, fieldErrors: {}, fired: null };
   }
 
   private toInput(trigger: Trigger, values: Record<string, TriggerValue>): Record<string, TriggerValue | null> {

@@ -53,6 +53,22 @@ public sealed class RippleSetupOptions : RippleEngineOptions, IRippleFeatures
     public bool EnableDashboard { get; set; }
 
     /// <summary>
+    /// The name of the host's authorization policy a user must meet to <b>see</b> the dashboard. Null (the default)
+    /// leaves viewing open. The host defines the policy (<c>AddAuthorization</c>) and how users sign in
+    /// (<c>AddAuthentication</c>, with any provider): someone signed out is sent to the host's default challenge
+    /// scheme. Applies to the dashboard <see cref="EnableDashboard"/> serves; a host that maps it itself uses
+    /// <c>RequireAuthorization</c> instead. A policy that isn't defined fails startup.
+    /// </summary>
+    public string? DashboardViewPolicy { get; set; }
+
+    /// <summary>
+    /// The policy a user must meet, on top of <see cref="DashboardViewPolicy"/>, to <b>change</b> anything: fire a
+    /// trigger, reschedule a wave, edit or reset a type's config, pause or resume it. Null (the default) lets everyone
+    /// who can see the dashboard do so.
+    /// </summary>
+    public string? DashboardOperatePolicy { get; set; }
+
+    /// <summary>
     /// Publishes the engine's metrics — <c>ripple.claimed</c> / <c>succeeded</c> / <c>failed</c> /
     /// <c>duration</c> (tagged with <c>type_key</c>), the per-instance <c>ripple.executing</c> gauge, the
     /// intervention counters (<c>recovered</c>, <c>abandoned</c>, <c>released</c>, <c>settlement.*</c>) and the

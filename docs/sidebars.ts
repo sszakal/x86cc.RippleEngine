@@ -40,6 +40,7 @@ const sidebars: SidebarsConfig = {
       label: 'Operations',
       items: [
         'operations/dashboard',
+        'operations/dashboard-security',
         'operations/observability',
         'operations/production',
         'operations/known-limits',

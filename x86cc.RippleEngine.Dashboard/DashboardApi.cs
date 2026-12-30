@@ -15,8 +15,9 @@ namespace x86cc.RippleEngine.Dashboard;
 /// symmetric, always-on cluster, and this surface is mostly read-only projections over the same <c>ripple</c>
 /// schema they already poll — plus the operator writes (validated with the store's own rules, see
 /// <see cref="TypeScheduleGuard"/> and <see cref="RippleTypeKey.IsWellFormed"/>): per-type config (<c>PUT</c>/<c>DELETE
-/// /settings/types/{typeKey}</c>), pause/resume, a live wave's reschedule, and firing a registered trigger. These write endpoints are
-/// unauthenticated, so map them behind auth anywhere the dashboard is reachable by more than operators. camelCase
+/// /settings/types/{typeKey}</c>), pause/resume, a live wave's reschedule, and firing a registered trigger. All of it is
+/// open unless the host sets <c>DashboardViewPolicy</c> / <c>DashboardOperatePolicy</c> (see <see cref="DashboardAccess"/>)
+/// or maps it behind its own authorization. camelCase
 /// aliases so the JSON matches the Angular SPA models. The
 /// SPA's own static files are served by <see cref="RippleDashboardSpa"/> from the same origin, so no proxy is
 /// needed in production.
@@ -32,8 +33,26 @@ public static class DashboardApi
     /// <c>/api/settings/types</c> route additionally reads this process's <see cref="RippleHandlerRegistry"/>,
     /// so a host that runs no engine simply lists the types that already have a <c>type_schedule</c> row.</summary>
     public static IEndpointRouteBuilder MapRippleDashboard(this IEndpointRouteBuilder endpoints)
+        => endpoints.MapApi(access: null);
+
+    internal static IEndpointRouteBuilder MapApi(this IEndpointRouteBuilder endpoints, DashboardAccess? access)
     {
         var api = endpoints.MapGroup("/api");
+        if (access is not null)
+        {
+            access.Protect(api);
+            access.MapSignInOut(endpoints);
+        }
+
+        // Who is looking, and what the SPA should offer them. Only a courtesy to the UI: the endpoints decide.
+        // canSignIn is false when the dashboard has no policies of its own (open, or behind the host's own mapping).
+        // (The CancellationToken keeps this from binding to the RequestDelegate overload, which drops the result.)
+        api.MapGet("/session", async (HttpContext context, CancellationToken _) => Results.Ok(new
+        {
+            user = DashboardAccess.UserName(context.User),
+            canOperate = access is null || await access.CanOperateAsync(context),
+            canSignIn = access is not null
+        }));
 
         // Wave list + summary, with optional status / text / created-at-range filters. `succeeded` is derived
         // (never stored); a not-yet-refreshed wave reports all its ripples as pending. `q` is a literal substring.
@@ -185,7 +204,7 @@ public static class DashboardApi
         // carrying its message, since the operator is the one who has to act on it. The token is the host's, not the
         // request's: a large fan-out must not be rolled back because someone closed the tab.
         api.MapPost("/triggers/{name}/fire", async (string name, TriggerFire body, RippleTriggerRegistry registry,
-            IServiceProvider services, IHostApplicationLifetime lifetime, ILoggerFactory loggers) =>
+            HttpContext context, IServiceProvider services, IHostApplicationLifetime lifetime, ILoggerFactory loggers) =>
         {
             if (registry.Find(name) is not { } trigger)
                 return Results.NotFound();
@@ -194,8 +213,8 @@ public static class DashboardApi
             try
             {
                 var wave = await trigger.FireAsync(services, body.Input, requestId, lifetime.ApplicationStopping);
-                Logger(loggers).LogInformation("Trigger {Trigger} fired: wave {WaveId} with {RippleCount} ripples",
-                    trigger.Name, wave.Id, wave.RippleCount);
+                Logger(loggers).LogInformation("Trigger {Trigger} fired by {User}: wave {WaveId} with {RippleCount} ripples",
+                    trigger.Name, DashboardAccess.UserName(context.User) ?? "anonymous", wave.Id, wave.RippleCount);
                 return Results.Ok(new
                 {
                     waveId = wave.Id, name = wave.Name, rippleCount = wave.RippleCount, createdAt = wave.CreatedAt

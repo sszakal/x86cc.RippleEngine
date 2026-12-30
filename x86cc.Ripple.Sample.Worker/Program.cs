@@ -20,6 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 // two waves' batches interleave in the global queue instead of one draining fully before the other starts.
 // Retention: keep a finished wave's report for a while after completion, then the retention purge deletes it.
 // Seed waves keep-forever (default null); the taxation-change waves keep their reports 90 days.
+var secured = builder.AddDashboardSignIn();
 builder.AddRippleEngine(o =>
     {
         // The connection string comes from ConnectionStrings:ripple, which Aspire injects.
@@ -27,6 +28,12 @@ builder.AddRippleEngine(o =>
         o.PrefetchFactor = EnvInt("RIPPLE_PREFETCH", 4);
         o.ClaimBatchSize = EnvInt("RIPPLE_CLAIM_BATCH", 256);
         o.EnableDashboard = true;
+        if (secured)
+        {
+            o.DashboardViewPolicy = DashboardSignIn.ViewPolicy;
+            o.DashboardOperatePolicy = DashboardSignIn.OperatePolicy;
+        }
+
         // For the triggers below: they run in the process that serves the dashboard.
         o.UseMartenFanOut();
         // Exports ripple.claimed/succeeded/failed/duration; the OTLP endpoint Aspire injects picks them up.

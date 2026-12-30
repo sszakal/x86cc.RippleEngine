@@ -1,0 +1,45 @@
+{
+  "realm": "ripple",
+  "enabled": true,
+  "sslRequired": "none",
+  "groups": [{ "name": "ripple-operators" }],
+  "users": [
+    {
+      "username": "viewer", "enabled": true, "emailVerified": true,
+      "email": "viewer@example.com", "firstName": "Vera", "lastName": "Viewer",
+      "credentials": [{ "type": "password", "value": "viewer", "temporary": false }]
+    },
+    {
+      "username": "operator", "enabled": true, "emailVerified": true,
+      "email": "operator@example.com", "firstName": "Olga", "lastName": "Operator",
+      "credentials": [{ "type": "password", "value": "operator", "temporary": false }],
+      "groups": ["/ripple-operators"]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ripple-dashboard",
+      "secret": "ripple-demo-secret",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://localhost:5200/signin-oidc"],
+      "attributes": { "post.logout.redirect.uris": "http://localhost:5200/signout-callback-oidc" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

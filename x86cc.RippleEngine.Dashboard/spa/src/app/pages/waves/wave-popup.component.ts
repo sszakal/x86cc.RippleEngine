@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, EventEmitter, Input, OnDestroy, Output, WritableSignal, computed, inject, signal } from '@angular/core';
 import { formatDuration } from '../../core/duration';
 import { RippleApiService } from '../../core/ripple-api.service';
+import { SessionStore } from '../../core/session.store';
 import { Wave, WaveStatus } from '../../core/models';
 import { statusClass } from './wave-palette';
 
@@ -92,7 +93,7 @@ import { statusClass } from './wave-palette';
                each ripple's schedule_order at creation, so editing the type's config on the Settings page moves
                nothing here — it reaches the next wave only. Offered while there is still pending work to
                re-spread; in-flight ripples finish on their old slot either way. -->
-          @if (!isTerminal(w.status) && w.pending > 0) {
+          @if (session.canOperate() && !isTerminal(w.status) && w.pending > 0) {
             <div class="mt-5 border-t border-gray-100 pt-4">
               @if (!rescheduleOpen()) {
                 <button class="text-xs font-medium text-brand-600 hover:text-brand-700" (click)="openReschedule()">
@@ -152,6 +153,7 @@ import { statusClass } from './wave-palette';
 })
 export class WavePopupComponent implements OnDestroy {
   private readonly api = inject(RippleApiService);
+  readonly session = inject(SessionStore);
 
   readonly wave = signal<Wave | null>(null);
   readonly downloading = signal(false);

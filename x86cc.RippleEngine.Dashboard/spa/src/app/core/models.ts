@@ -242,3 +242,10 @@ export interface TriggerFired {
   rippleCount: number;
   createdAt: string;
 }
+
+/** Who is looking at the dashboard. `canSignIn` is false when it has no access policies of its own. */
+export interface Session {
+  user: string | null;
+  canOperate: boolean;
+  canSignIn: boolean;
+}

@@ -122,8 +122,8 @@ Without attributes, `MigrateCompaniesTrigger` is named `migrate-companies` and t
 `[RippleTrigger("name", Title = "…", Description = "…")]` overrides them.
 
 :::danger Anyone who can reach the dashboard can fire a trigger
-The dashboard has no authentication of its own. Before registering triggers on a host that others can reach, map
-the dashboard [behind authorization](/operations/dashboard#mapping-it-yourself).
+The dashboard is open by default. Before registering triggers on a host that others can reach,
+[secure it](/operations/dashboard-security): `DashboardOperatePolicy` decides who can fire them.
 :::
 
 The sample's Worker has two complete triggers: `MigrateDocuments.cs` and `GenerateCompaniesTrigger.cs`.

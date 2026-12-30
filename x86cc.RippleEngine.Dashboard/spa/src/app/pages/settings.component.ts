@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RippleApiService } from '../core/ripple-api.service';
+import { SessionStore } from '../core/session.store';
 import { DefaultSetting, EngineInfo, TypeSetting } from '../core/models';
 
 /** The reserved default-row key (matches RippleTypeKey.Default on the server). */
@@ -30,6 +31,10 @@ interface Draft {
       <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{{ error() }}</div>
     }
 
+    @if (session.viewOnly()) {
+      <p class="mb-4 text-sm text-gray-500">You have view-only access, so these settings can't be changed.</p>
+    }
+
     <!-- Default row: the fall-back every unconfigured type inherits -->
     <div class="card mb-6">
       <div class="mb-1 text-sm font-medium text-gray-700">Default configuration</div>
@@ -40,22 +45,24 @@ interface Draft {
         <div class="flex flex-wrap items-end gap-4">
           <label class="text-xs text-gray-500">
             Batch size
-            <input type="number" min="1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+            <input type="number" [disabled]="!session.canOperate()" min="1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                    [value]="d.batchSize" (input)="editNum(DEFAULT_KEY, 'batchSize', $event)" />
           </label>
           <label class="text-xs text-gray-500">
             Gap (seconds)
-            <input type="number" min="0" step="0.1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+            <input type="number" [disabled]="!session.canOperate()" min="0" step="0.1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                    [value]="d.gapSeconds" (input)="editNum(DEFAULT_KEY, 'gapSeconds', $event)" />
           </label>
           <label class="text-xs text-gray-500">
             Max attempts
-            <input type="number" min="1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+            <input type="number" [disabled]="!session.canOperate()" min="1" class="mt-1 block w-28 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                    [value]="d.maxAttempts" (input)="editMax(DEFAULT_KEY, $event)" />
           </label>
-          <button class="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50" [disabled]="savingKey() === DEFAULT_KEY" (click)="save(DEFAULT_KEY)">
-            {{ savingKey() === DEFAULT_KEY ? 'Saving…' : 'Save default' }}
-          </button>
+          @if (session.canOperate()) {
+            <button class="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50" [disabled]="savingKey() === DEFAULT_KEY" (click)="save(DEFAULT_KEY)">
+              {{ savingKey() === DEFAULT_KEY ? 'Saving…' : 'Save default' }}
+            </button>
+          }
           @if (savedKey() === DEFAULT_KEY) { <span class="text-xs font-medium text-emerald-600">Saved ✓</span> }
         </div>
       }
@@ -88,15 +95,15 @@ interface Draft {
                   <div class="mt-0.5 text-[11px] text-gray-400">code default: {{ seedLabel(t) }}</div>
                 </td>
                 <td class="px-2 py-3">
-                  <input type="number" min="1" class="w-20 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+                  <input type="number" [disabled]="!session.canOperate()" min="1" class="w-20 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                          [value]="draft(t.typeKey)?.batchSize" (input)="editNum(t.typeKey, 'batchSize', $event)" />
                 </td>
                 <td class="px-2 py-3">
-                  <input type="number" min="0" step="0.1" class="w-20 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+                  <input type="number" [disabled]="!session.canOperate()" min="0" step="0.1" class="w-20 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                          [value]="draft(t.typeKey)?.gapSeconds" (input)="editNum(t.typeKey, 'gapSeconds', $event)" />
                 </td>
                 <td class="px-2 py-3">
-                  <input type="number" min="1" placeholder="default" class="w-24 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
+                  <input type="number" [disabled]="!session.canOperate()" min="1" placeholder="default" class="w-24 rounded border border-gray-300 px-2 py-1 text-sm text-gray-900"
                          [value]="draft(t.typeKey)?.maxAttempts" (input)="editMax(t.typeKey, $event)" />
                 </td>
                 <td class="px-2 py-3">
@@ -121,7 +128,9 @@ interface Draft {
                   @if (savedKey() === t.typeKey) { <span class="ml-1 text-[11px] font-medium text-emerald-600">Saved ✓</span> }
                 </td>
                 <td class="py-3 pl-2 text-right whitespace-nowrap">
-                  @if (resumingKey() === t.typeKey) {
+                  @if (!session.canOperate()) {
+                    <span class="text-xs text-gray-400">—</span>
+                  } @else if (resumingKey() === t.typeKey) {
                     <!-- Resume confirm: rebase to the current frontier (fair) vs run ahead as-is (catch up) -->
                     <span class="mr-1 text-[11px] text-gray-500">Resume:</span>
                     <button class="rounded-md bg-brand-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
@@ -191,6 +200,7 @@ interface Draft {
 })
 export class SettingsComponent implements OnInit {
   private readonly api = inject(RippleApiService);
+  readonly session = inject(SessionStore);
 
   readonly DEFAULT_KEY = DEFAULT_KEY;
 

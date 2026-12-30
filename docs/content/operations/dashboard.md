@@ -25,8 +25,8 @@ own endpoints.
 `EnableDashboard = true` maps the API and SPA **anonymously**. The API includes **writes**: pausing and
 resuming types, rescheduling live waves, editing or deleting type schedules (retry ceilings included), and
 firing any registered [trigger](/guides/triggers). Anyone who can reach the host can throttle or stall your
-jobs, or start new ones. Only enable the flag where the host isn't
-reachable by untrusted clients, or map the endpoints yourself behind authorization (below).
+jobs, or start new ones. Unless untrusted clients can't reach the host, set
+`DashboardViewPolicy` and `DashboardOperatePolicy`: see [Securing the dashboard](/operations/dashboard-security).
 :::
 
 ## Mapping it yourself
@@ -61,6 +61,7 @@ Constraints:
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/session` | who is signed in, and whether they may operate |
 | `GET` | `/api/waves` | list waves (filter by `status`, `q`, `from`, `to`) |
 | `GET` | `/api/waves/activity` | per-day activity |
 | `GET` | `/api/waves/histogram` | bucketed wave histogram |

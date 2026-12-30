@@ -30,6 +30,8 @@ builder.AddRippleEngine(o =>
 | `AutoMigrate` | `true` | apply the schema migration at startup (advisory-lock-safe on every replica); turn off and call `IServiceProvider.MigrateRipple()` if migrations are a release step |
 | `EnableWorkers` | `true` | run the dispatcher, pipeline, recovery, stats, compaction, pause reconcile. `false` = creation-side host |
 | `EnableDashboard` | `false` | serve `/api` + the SPA from this process |
+| `DashboardViewPolicy` | `null` (open) | the authorization policy required to [see the dashboard](/operations/dashboard-security) |
+| `DashboardOperatePolicy` | `null` (every viewer) | the additional policy required to change anything from it |
 | `EnableMetrics` | `false` | publish the `x86cc.RippleEngine` meter (OTLP if `OTEL_EXPORTER_OTLP_ENDPOINT` is set) |
 | `EnableTracing` | `false` | publish the `x86cc.RippleEngine` activity source — set on creators *and* workers |
 | `ShutdownTimeout` | derived | `HostOptions.ShutdownTimeout`; derived from `ShutdownDrainGrace` + `HandlerCancellationGrace` + `ShutdownTimeoutMargin` (10s) |

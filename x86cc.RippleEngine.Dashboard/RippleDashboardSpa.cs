@@ -42,6 +42,9 @@ public static class RippleDashboardSpa
     /// built with <c>&lt;base href="/"&gt;</c>, so it must be served from the root.
     /// </remarks>
     public static IEndpointRouteBuilder MapRippleDashboardSpa(this IEndpointRouteBuilder endpoints)
+        => endpoints.MapSpa(access: null);
+
+    internal static IEndpointRouteBuilder MapSpa(this IEndpointRouteBuilder endpoints, DashboardAccess? access)
     {
         // "{*path}" — NOT the parameterless MapFallback overload, whose pattern is "{*path:nonfile}". The
         // `nonfile` constraint rejects any path whose last segment looks like a file, so every hashed bundle
@@ -58,17 +61,24 @@ public static class RippleDashboardSpa
                 return;
             }
 
+            var path = context.Request.Path.Value?.Trim('/');
+            var asset = string.IsNullOrEmpty(path) ? null : Files.Value?.GetFileInfo(path);
+
+            // Not an asset ⇒ an Angular route: hand back the shell and let the client router resolve it.
+            var isShell = asset is not { Exists: true };
+            // Opening the page is what sends a signed-out user to sign in. The assets stay open: they are the same
+            // public bundle for everyone, and redirecting a lazily loaded script to a login page only breaks the app.
+            if (isShell && access is not null && !await access.AllowPageAsync(context))
+            {
+                return;
+            }
+
             if (Files.Value is not { } files)
             {
                 context.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
             }
 
-            var path = context.Request.Path.Value?.Trim('/');
-            var asset = string.IsNullOrEmpty(path) ? null : files.GetFileInfo(path);
-
-            // Not an asset ⇒ an Angular route: hand back the shell and let the client router resolve it.
-            var isShell = asset is not { Exists: true };
             var file = isShell ? files.GetFileInfo("index.html") : asset!;
             if (!file.Exists)
             {

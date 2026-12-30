@@ -1,6 +1,7 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { RippleLogoComponent } from './core/ripple-logo.component';
+import { SessionStore } from './core/session.store';
 import { TriggersStore } from './core/triggers.store';
 
 const COLLAPSE_KEY = 'ripple.sidebar.collapsed';
@@ -112,6 +113,39 @@ const THEME_KEY = 'ripple.theme';
           </a>
         </nav>
         <div class="flex-1"></div>
+        <!-- Only for a dashboard with access policies: who is signed in, or a way to do so. -->
+        @if (session.session(); as s) {
+          @if (s.canSignIn && s.user) {
+            <div class="mb-2 border-t border-gray-200 pt-3">
+              @if (!collapsed()) {
+                <div class="truncate px-3 text-sm font-medium text-gray-700" [title]="s.user">{{ s.user }}</div>
+                @if (!s.canOperate) { <div class="px-3 text-xs text-gray-500">View only</div> }
+              }
+              <!-- A real form post, not fetch: signing out redirects through the identity provider. -->
+              <form method="post" action="/api/session/sign-out">
+                <button type="submit" [title]="collapsed() ? 'Sign out ' + s.user : ''" [attr.aria-label]="'Sign out ' + s.user"
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                        [class.justify-center]="collapsed()">
+                  <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12h-9" />
+                  </svg>
+                  @if (!collapsed()) { <span>Sign out</span> }
+                </button>
+              </form>
+            </div>
+          } @else if (s.canSignIn) {
+            <a [href]="session.signInUrl()" [title]="collapsed() ? 'Sign in' : ''" aria-label="Sign in"
+               class="mb-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
+               [class.justify-center]="collapsed()">
+              <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l4 4-4 4M14 12H4" />
+              </svg>
+              @if (!collapsed()) { <span>Sign in</span> }
+            </a>
+          }
+        }
         <button type="button" (click)="toggleTheme()"
                 [attr.aria-label]="dark() ? 'Switch to light theme' : 'Switch to dark theme'"
                 [attr.aria-pressed]="dark()"
@@ -135,6 +169,14 @@ const THEME_KEY = 'ripple.theme';
 
       <!-- Main -->
       <div class="flex min-w-0 flex-1 flex-col">
+        @if (session.expired()) {
+          <!-- A new tab, so whatever is typed on this page survives. -->
+          <div role="alert" class="border-b border-amber-300 bg-amber-50 px-6 py-3 text-sm text-amber-700">
+            You are signed out.
+            <a [href]="session.signInUrl()" target="_blank" rel="noopener" class="font-medium underline">Sign in in a new tab</a>,
+            then come back and try again.
+          </div>
+        }
         <main class="flex-1 overflow-y-auto p-6">
           <router-outlet />
         </main>
@@ -146,12 +188,14 @@ export class AppComponent {
   readonly collapsed = signal(localStorage.getItem(COLLAPSE_KEY) === '1');
   readonly dark = signal(localStorage.getItem(THEME_KEY) === 'dark');
 
+  readonly session = inject(SessionStore);
   readonly triggers = inject(TriggersStore);
   /** Triggers was clicked in the icon-only rail, which has no room for its groups. */
   readonly revealGroups = signal(false);
 
   constructor() {
     this.applyTheme();
+    this.session.load();
     // Open the sidebar for that click once there turn out to be groups to show. Not saved: the user's own
     // collapsed/expanded choice still applies next time.
     effect(() => {

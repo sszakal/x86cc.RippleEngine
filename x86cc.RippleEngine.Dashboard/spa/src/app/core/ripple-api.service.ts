@@ -6,6 +6,7 @@ import { mockActivity } from './mock-activity';
 import {
   ClusterResponse,
   QueueSnapshot,
+  Session,
   EngineInfo,
   HistogramResponse,
   TriggerFire,
@@ -27,6 +28,10 @@ import {
 export class RippleApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api';
+
+  getSession(): Observable<Session> {
+    return this.http.get<Session>(`${this.base}/session`);
+  }
 
   getWaves(filter: WaveFilter = {}, limit = 50): Observable<WavesResponse> {
     return this.http.get<WavesResponse>(`${this.base}/waves`, { params: this.toParams(filter, limit) });
