@@ -60,9 +60,9 @@ edited project, or standalone runs silently execute the old engine.
 ### Package versions (Central Package Management)
 
 All versions live in `Directory.Packages.props` (CPM is on, so `PackageReference`s must NOT carry a
-`Version=` — that's an `NU1008`). Aspire is pinned to `13.4.6`; the AppHost needs an explicit
+`Version=` — that's an `NU1008`). Aspire is pinned to `13.6.5`; the AppHost needs an explicit
 `<PackageReference Include="Aspire.Hosting.AppHost" />` (its SDK adds an implicit one CPM rejects with
-`NU1009`), and `Microsoft.Extensions.*` are `>= 10.0.8` to satisfy Aspire.
+`NU1009`), and `Microsoft.Extensions.*` are `>= 10.0.14` to satisfy Aspire.
 
 ## Solution layout
 

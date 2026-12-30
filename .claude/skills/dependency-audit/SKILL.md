@@ -23,7 +23,7 @@ For a transitive vulnerability, name the top-level package pulling it in before 
 Version constraints to respect (see `AGENTS.md`):
 - **CPM** — versions live only in `Directory.Packages.props`; a `Version=` on a `PackageReference` is `NU1008`.
 - **EF Core stays on 9.x** so Npgsql stays on the 9.0.x line Marten needs. Don't bump EF/Npgsql to 10 casually.
-- **Aspire pinned to `13.4.6`**; `Microsoft.Extensions.*` must stay `>= 10.0.8`.
+- **Aspire pinned to `13.6.5`**; `Microsoft.Extensions.*` must stay `>= 10.0.14`.
 
 ## npm (Dashboard SPA + docs)
 

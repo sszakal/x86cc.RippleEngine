@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/13.4.6">
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -6,9 +6,11 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <UserSecretsId>5e80e24d-fb80-472c-9bf0-5a914f7b8326</UserSecretsId>
+        <!-- The sample needs none of the features that require the Aspire CLI bundle. -->
+        <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
     </PropertyGroup>
 
-    <!-- Explicit reference so CPM supplies the version (13.4.6). Without it, the Aspire.AppHost.Sdk adds
+    <!-- Explicit reference so CPM supplies the version (13.6.5). Without it, the Aspire.AppHost.Sdk adds
          Aspire.Hosting.AppHost as an implicit reference that carries the SDK's own version, which CPM
          rejects with NU1009. -->
     <ItemGroup>
