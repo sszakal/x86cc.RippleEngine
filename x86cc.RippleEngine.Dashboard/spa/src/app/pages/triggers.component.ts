@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { RippleApiService } from '../core/ripple-api.service';
 import { Trigger, TriggerField, TriggerFired, TriggerValue } from '../core/models';
+import { TriggersStore } from '../core/triggers.store';
 
 interface FormState {
   values: Record<string, TriggerValue>;
@@ -16,7 +17,7 @@ interface FormState {
 }
 
 /**
- * The registered triggers, each with a form drawn from its field descriptors — there is no per-trigger code here:
+ * One group of the registered triggers (the sidebar lists the groups), each with a form drawn from its field descriptors — there is no per-trigger code here:
  * adding a trigger (or a field) on the server is enough for it to show up.
  */
 @Component({
@@ -25,16 +26,18 @@ interface FormState {
   imports: [DecimalPipe, RouterLink],
   template: `
     <div class="mb-6">
-      <h1 class="text-2xl font-semibold text-gray-900">Triggers</h1>
+      <h1 class="text-2xl font-semibold text-gray-900">
+        {{ store.groups().length > 1 && group() ? 'Triggers: ' + group() : 'Triggers' }}
+      </h1>
       <p class="mt-1 text-sm text-gray-500">Start a wave by hand. Running a trigger creates its ripples right away.</p>
     </div>
 
-    @if (loadError()) {
-      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{{ loadError() }}</div>
+    @if (store.error()) {
+      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{{ store.error() }}</div>
     }
 
     <div class="max-w-3xl space-y-4">
-      @for (t of triggers(); track t.name) {
+      @for (t of visible(); track t.name) {
         <div class="card">
           <button type="button" class="flex w-full items-start justify-between gap-4 text-left"
                   [attr.aria-expanded]="open() === t.name" (click)="toggle(t.name)">
@@ -117,7 +120,7 @@ interface FormState {
           }
         </div>
       } @empty {
-        @if (loaded()) {
+        @if (store.loaded() && !store.triggers().length) {
           <div class="card text-sm text-gray-500">
             No triggers registered. Implement <code class="text-xs">IRippleTrigger&lt;TRequest&gt;</code> and call
             <code class="text-xs">AddTriggersFromAssembly(…)</code> on the host that serves this dashboard.
@@ -129,23 +132,35 @@ interface FormState {
 })
 export class TriggersComponent implements OnInit {
   private readonly api = inject(RippleApiService);
+  private readonly router = inject(Router);
+  readonly store = inject(TriggersStore);
 
-  readonly triggers = signal<Trigger[]>([]);
+  /** From the route; absent on a plain /triggers. */
+  readonly group = input<string>();
+  readonly visible = computed(() => this.store.triggers().filter((t) => t.group === this.group()));
   readonly forms = signal<Record<string, FormState>>({});
   readonly open = signal<string | null>(null);
-  readonly loaded = signal(false);
-  readonly loadError = signal<string | null>(null);
+
+  constructor() {
+    // Forms outlive a group switch: only a (re)load resets them.
+    effect(() => this.forms.set(Object.fromEntries(this.store.triggers().map((t) => [t.name, this.blank(t)]))));
+
+    effect(() => {
+      const visible = this.visible();
+      this.open.set(visible.length === 1 ? visible[0].name : null);
+    });
+
+    // No group in the URL, or one that no longer exists: show the first.
+    effect(() => {
+      const groups = this.store.groups();
+      if (this.store.loaded() && groups.length && !groups.includes(this.group() ?? '')) {
+        void this.router.navigate(['/triggers', groups[0]], { replaceUrl: true });
+      }
+    });
+  }
 
   ngOnInit(): void {
-    this.api.getTriggers().subscribe({
-      next: ({ triggers }) => {
-        this.forms.set(Object.fromEntries(triggers.map((t) => [t.name, this.blank(t)])));
-        this.triggers.set(triggers);
-        this.open.set(triggers.length === 1 ? triggers[0].name : null);
-        this.loaded.set(true);
-      },
-      error: () => this.loadError.set('Loading the triggers failed.')
-    });
+    this.store.load();
   }
 
   toggle(name: string): void {

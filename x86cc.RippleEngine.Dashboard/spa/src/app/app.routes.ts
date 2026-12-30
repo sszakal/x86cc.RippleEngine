@@ -1,4 +1,10 @@
-import { Routes } from '@angular/router';
+import { Routes, UrlSegment } from '@angular/router';
+
+/** /triggers and /triggers/:group as ONE route, so switching group keeps the page and what's typed into its forms. */
+const triggersMatcher = (url: UrlSegment[]) =>
+  url[0]?.path === 'triggers' && url.length <= 2
+    ? { consumed: url, posParams: url[1] ? { group: url[1] } : undefined }
+    : null;
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'metrics' },
@@ -20,7 +26,7 @@ export const routes: Routes = [
     ]
   },
   {
-    path: 'triggers',
+    matcher: triggersMatcher,
     loadComponent: () => import('./pages/triggers.component').then((m) => m.TriggersComponent)
   },
   {

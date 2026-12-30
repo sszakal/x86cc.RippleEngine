@@ -29,6 +29,7 @@ public sealed partial class RippleTrigger
         Name = attribute?.Name ?? JsonNamingPolicy.KebabCaseLower.ConvertName(stem);
         Title = attribute?.Title ?? Humanize(stem);
         Description = attribute?.Description;
+        Group = string.IsNullOrWhiteSpace(attribute?.Group) ? RippleTriggerAttribute.DefaultGroup : attribute.Group.Trim();
         if (!ValidName().IsMatch(Name))
         {
             throw new InvalidOperationException(
@@ -47,6 +48,9 @@ public sealed partial class RippleTrigger
     public string Title { get; }
 
     public string? Description { get; }
+
+    /// <summary>The heading it is listed under; never blank.</summary>
+    public string Group { get; }
 
     public IReadOnlyList<RippleTriggerField> Fields { get; }
 

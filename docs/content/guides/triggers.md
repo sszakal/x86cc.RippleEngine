@@ -101,6 +101,21 @@ public sealed class DocumentTypeOptions(IDocumentStore store) : ITriggerOptionsP
 
 A submitted value that isn't in the list is rejected.
 
+## Groups
+
+Set `Group` to keep a long list manageable:
+
+```csharp
+[RippleTrigger(Group = "Migrations", Description = "…")]
+public sealed class MigrateCompaniesTrigger …
+```
+
+Opening **Triggers** expands the groups under it in the sidebar, and the page shows one group at a time. Each group
+has its own URL (`/triggers/Migrations`). Triggers without a group are listed under **General**. With only one
+group in total, the sidebar stays flat.
+
+Triggers share a group when the names match exactly, including case. A `const` for each name avoids near-duplicates.
+
 ## Naming
 
 Without attributes, `MigrateCompaniesTrigger` is named `migrate-companies` and titled "Migrate companies".

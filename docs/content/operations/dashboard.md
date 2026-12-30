@@ -12,7 +12,7 @@ sidebar_position: 1
 - each live wave's progress with its drain rate and estimated finish time;
 - live cluster membership;
 - a wave's aggregated report as CSV;
-- a page that runs your registered [triggers](/guides/triggers), with a form drawn from each one's request type;
+- a page that runs your registered [triggers](/guides/triggers), by group, with a form drawn from each one's request type;
 - a settings page that edits each type's `batch_size` / `gap_seconds` / `max_attempts` (including the
   reserved `__default__` row) and pauses/resumes types.
 

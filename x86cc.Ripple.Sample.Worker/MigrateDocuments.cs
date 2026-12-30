@@ -32,7 +32,8 @@ public sealed class DocumentTypeOptions(IDocumentStore store) : ITriggerOptionsP
 }
 
 /// <summary>Fans out one ripple per batch of document ids, server-side, for every chosen type.</summary>
-[RippleTrigger(Description = "Re-saves every document of the chosen types, so they are stored in the current shape.")]
+[RippleTrigger(Group = "Migrations",
+    Description = "Re-saves every document of the chosen types, so they are stored in the current shape.")]
 public sealed class MigrateDocumentsTrigger(IDocumentStore store, IMartenWaveGenerator generator)
     : IRippleTrigger<MigrateDocumentsRequest>
 {

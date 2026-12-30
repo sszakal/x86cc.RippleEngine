@@ -12,9 +12,12 @@ public sealed class RippleTriggerRegistry
 {
     private readonly Dictionary<string, RippleTrigger> _triggers = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The registered triggers, ordered by title.</summary>
+    /// <summary>The registered triggers, ordered by group, then title.</summary>
     public IReadOnlyList<RippleTrigger> Triggers
-        => _triggers.Values.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        => _triggers.Values
+            .OrderBy(t => t.Group, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(t => t.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>The trigger called <paramref name="name"/>, or null.</summary>
     public RippleTrigger? Find(string name) => _triggers.GetValueOrDefault(name);

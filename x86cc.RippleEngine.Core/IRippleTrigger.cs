@@ -47,7 +47,14 @@ public interface IRippleTriggerContext
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class RippleTriggerAttribute(string? name = null) : Attribute
 {
+    /// <summary>The group of a trigger that doesn't set one.</summary>
+    public const string DefaultGroup = "General";
+
     public string? Name { get; } = name;
+
+    /// <summary>The group it is listed under (e.g. <c>"Migrations"</c>): the dashboard shows one group at a time.
+    /// Triggers naming the same group, exactly, share it. <see cref="DefaultGroup"/> when not set.</summary>
+    public string? Group { get; set; }
 
     /// <summary>The heading shown on the dashboard.</summary>
     public string? Title { get; set; }

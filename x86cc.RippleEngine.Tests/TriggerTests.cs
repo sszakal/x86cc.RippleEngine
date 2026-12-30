@@ -49,7 +49,7 @@ public sealed class AggregateOptions(AggregateNames names) : ITriggerOptionsProv
         => names.Names.Count == 0 ? throw new InvalidOperationException("no aggregates") : new(names.Names);
 }
 
-[RippleTrigger("migrate", Title = "Migrate documents", Description = "Rewrites documents.")]
+[RippleTrigger("migrate", Group = "Migrations", Title = "Migrate documents", Description = "Rewrites documents.")]
 public sealed class MigrateTrigger(ICollectionWaveGenerator generator) : IRippleTrigger<MigrateRequest>
 {
     public Task<Wave> Execute(MigrateRequest request, IRippleTriggerContext context)
@@ -102,7 +102,9 @@ public sealed class TriggerRegistryTests
         var registry = new RippleTriggerRegistry();
         found.ForEach(registry.Register);
         registry.Register(typeof(MigrateTrigger));
-        registry.Triggers.Count.ShouldBe(2);
+        // Ordered by group ("General" when none is set), then title.
+        registry.Triggers.Select(t => (t.Group, t.Name))
+            .ShouldBe([("General", "send-invoice-reminders"), ("Migrations", "migrate")]);
     }
 
     [Fact]
@@ -169,6 +171,7 @@ public sealed class TriggerApiTests : RippleTestBase
     {
         var trigger = await DescribeAsync("migrate");
         trigger.GetProperty("title").GetString().ShouldBe("Migrate documents");
+        trigger.GetProperty("group").GetString().ShouldBe("Migrations");
         trigger.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString())
             .ShouldBe(["reason", "batchSize", "ratio", "force", "mode", "documentTypes"]);
 

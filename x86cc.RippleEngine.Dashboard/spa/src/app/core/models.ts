@@ -218,6 +218,8 @@ export interface TriggerField {
 
 export interface Trigger {
   name: string;
+  /** The group it is listed under; never blank. */
+  group: string;
   title: string;
   description: string | null;
   fields: TriggerField[];

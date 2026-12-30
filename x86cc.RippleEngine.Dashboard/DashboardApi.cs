@@ -171,7 +171,11 @@ public static class DashboardApi
                     });
                 }
 
-                triggers.Add(new { name = trigger.Name, title = trigger.Title, description = trigger.Description, fields });
+                triggers.Add(new
+                {
+                    name = trigger.Name, group = trigger.Group, title = trigger.Title,
+                    description = trigger.Description, fields
+                });
             }
 
             return Results.Ok(new { triggers });

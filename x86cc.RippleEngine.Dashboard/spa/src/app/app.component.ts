@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { RippleLogoComponent } from './core/ripple-logo.component';
+import { TriggersStore } from './core/triggers.store';
 
 const COLLAPSE_KEY = 'ripple.sidebar.collapsed';
 const THEME_KEY = 'ripple.theme';
@@ -72,7 +73,8 @@ const THEME_KEY = 'ripple.theme';
             </svg>
             @if (!collapsed()) { <span>Waves</span> }
           </a>
-          <a routerLink="/triggers" routerLinkActive="bg-brand-50 text-brand-700"
+          <a routerLink="/triggers" routerLinkActive="bg-brand-50 text-brand-700" #triggersLink="routerLinkActive"
+             (click)="revealGroups.set(collapsed())"
              [title]="collapsed() ? 'Triggers' : ''"
              class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
              [class.justify-center]="collapsed()">
@@ -85,6 +87,15 @@ const THEME_KEY = 'ripple.theme';
             </svg>
             @if (!collapsed()) { <span>Triggers</span> }
           </a>
+          <!-- The trigger groups, while on that page. A single group needs no navigation. -->
+          @if (triggersLink.isActive && !collapsed() && triggers.groups().length > 1) {
+            <div class="ml-5 space-y-1 border-l border-gray-200 pl-3" role="group" aria-label="Trigger groups">
+              @for (g of triggers.groups(); track g) {
+                <a [routerLink]="['/triggers', g]" routerLinkActive="bg-brand-50 font-medium" ariaCurrentWhenActive="page"
+                   class="block truncate rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50" [title]="g">{{ g }}</a>
+              }
+            </div>
+          }
           <a routerLink="/settings" routerLinkActive="bg-brand-50 text-brand-700"
              [title]="collapsed() ? 'Settings' : ''"
              class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
@@ -135,8 +146,22 @@ export class AppComponent {
   readonly collapsed = signal(localStorage.getItem(COLLAPSE_KEY) === '1');
   readonly dark = signal(localStorage.getItem(THEME_KEY) === 'dark');
 
+  readonly triggers = inject(TriggersStore);
+  /** Triggers was clicked in the icon-only rail, which has no room for its groups. */
+  readonly revealGroups = signal(false);
+
   constructor() {
     this.applyTheme();
+    // Open the sidebar for that click once there turn out to be groups to show. Not saved: the user's own
+    // collapsed/expanded choice still applies next time.
+    effect(() => {
+      if (this.revealGroups() && this.triggers.loaded()) {
+        this.revealGroups.set(false);
+        if (this.triggers.groups().length > 1) {
+          this.collapsed.set(false);
+        }
+      }
+    });
   }
 
   toggleSidebar(): void {

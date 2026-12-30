@@ -24,7 +24,8 @@ public sealed class GenerateCompaniesRequest
 }
 
 /// <summary>The WebAPI's <c>/seed</c> as a dashboard trigger: same payloads, same handler.</summary>
-[RippleTrigger(Description = "Generates companies as test data and links them to the sample's tax codes.")]
+[RippleTrigger(Group = "Test data",
+    Description = "Generates companies as test data and links them to the sample's tax codes.")]
 public sealed class GenerateCompaniesTrigger(ICollectionWaveGenerator generator) : IRippleTrigger<GenerateCompaniesRequest>
 {
     public Task<Wave> Execute(GenerateCompaniesRequest request, IRippleTriggerContext context)
